@@ -4,12 +4,14 @@ import AchatDetail from '../pages/achats/AchatDetail'
 import BonCommandeDetail from '../pages/achats/BonCommandeDetail'
 import BonsCommande from '../pages/achats/BonsCommande'
 import Fournisseurs from '../pages/achats/Fournisseurs'
+import Roles from '../pages/administration/Roles'
 import Utilisateurs from '../pages/administration/Utilisateurs'
 import Donnees from '../pages/administration/Donnees'
 import Parametres from '../pages/administration/Parametres'
 import Referentiels from '../pages/administration/Referentiels'
 import HistoriqueSessions from '../pages/caisse/HistoriqueSessions'
 import SessionActuelle from '../pages/caisse/SessionActuelle'
+import Versements from '../pages/caisse/Versements'
 import Depenses from '../pages/depenses/Depenses'
 import DocumentVenteDetail from '../pages/facturation/DocumentVenteDetail'
 import Facturation from '../pages/facturation/Facturation'
@@ -60,10 +62,12 @@ export const routesProtegees: RouteProtegee[] = [
   { chemin: '/facturation/:id', module: 'facturation', element: <DocumentVenteDetail /> },
   { chemin: '/caisse', module: 'caisse', element: <SessionActuelle /> },
   { chemin: '/caisse/historique', module: 'caisse', element: <HistoriqueSessions /> },
+  { chemin: '/caisse/versements', module: 'versements', element: <Versements /> },
   { chemin: '/depenses', module: 'depenses', element: <Depenses /> },
   { chemin: '/guide', module: 'tableau_de_bord', element: <Guide /> },
   { chemin: '/rapports', module: 'rapports', element: <Rapports /> },
   { chemin: '/administration/utilisateurs', module: 'administration', element: <Utilisateurs /> },
+  { chemin: '/administration/roles', module: 'administration', element: <Roles /> },
   { chemin: '/administration/parametres', module: 'administration', element: <Parametres /> },
   { chemin: '/administration/donnees', module: 'administration', element: <Donnees /> },
   { chemin: '/referentiels', module: 'administration', element: <Referentiels /> },

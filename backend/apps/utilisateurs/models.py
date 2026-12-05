@@ -23,7 +23,8 @@ class Utilisateur(AbstractBaseUser):
     prenom = models.CharField(max_length=100, blank=True)
     email = models.EmailField(blank=True)
     telephone = models.CharField(max_length=30, blank=True)
-    role = models.CharField(max_length=20, choices=ROLES, default=CAISSIER)
+    # Code d'un rôle (table roles) : les quatre rôles d'origine ou un rôle créé par le propriétaire.
+    role = models.CharField(max_length=20, default=CAISSIER)
     actif = models.BooleanField(default=True)
     # Code PIN (haché) du propriétaire ou du pharmacien : approuve sur place une opération sensible d'un vendeur.
     code_pin = models.CharField(max_length=128, blank=True)
@@ -61,3 +62,25 @@ class Utilisateur(AbstractBaseUser):
 
     def __str__(self):
         return self.nom_complet or self.identifiant
+
+
+class Role(models.Model):
+    """
+    Rôle d'un utilisateur : un nom et des permissions (par module : « voir » / « gerer », plus quelques droits
+    particuliers — voir apps/commun/droits.py). Les quatre rôles d'origine sont des rôles « système » : modifiables
+    (sauf le propriétaire) mais non supprimables. Les autres sont créés par le propriétaire.
+    """
+
+    code = models.CharField(max_length=20, unique=True)
+    nom = models.CharField(max_length=60, unique=True)
+    description = models.CharField(max_length=255, blank=True)
+    permissions = models.JSONField(default=dict, blank=True)
+    systeme = models.BooleanField(default=False)
+    date_creation = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "roles"
+        ordering = ["-systeme", "nom"]
+
+    def __str__(self):
+        return self.nom

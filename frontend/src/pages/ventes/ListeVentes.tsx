@@ -1,3 +1,4 @@
+import { EVENEMENT_SESSION } from '../../composants/BarreSession'
 import { Printer, Undo2 } from 'lucide-react'
 import { FormEvent, useState } from 'react'
 import { Badge, tonStatut } from '../../composants/Badge'
@@ -18,7 +19,7 @@ import { aujourdhui, formaterDateHeure, formaterDateHeureExport, formaterMontant
 
 import { t } from '../../i18n'
 export default function ListeVentes({ modeRecus = false }: { modeRecus?: boolean }) {
-  const { utilisateur } = useAuth()
+  const { peutGerer, droit } = useAuth()
   const notifier = useNotifier()
   const [debut, setDebut] = useState(modeRecus ? '' : aujourdhui())
   const [fin, setFin] = useState(modeRecus ? '' : aujourdhui())
@@ -37,7 +38,7 @@ export default function ListeVentes({ modeRecus = false }: { modeRecus?: boolean
   const [approbateur, setApprobateur] = useState('')
   const [pin, setPin] = useState('')
   // Le vendeur doit faire approuver l'annulation par le propriétaire ou le pharmacien (code PIN).
-  const besoinApprobation = utilisateur?.role === 'CAISSIER'
+  const besoinApprobation = !droit('approbation')
 
   const voirRecu = async (v: Vente) => {
     try { setRecu((await api.get<Recu>(`/recus/${v.id}/`)).data) } catch (e) { notifier.erreur(extraireErreur(e)) }
@@ -55,6 +56,7 @@ export default function ListeVentes({ modeRecus = false }: { modeRecus?: boolean
         : { motif })
       setApprobateur(''); setPin('')
       notifier.succes(t('Vente {reference} annulée : stock remis en place et remboursement enregistré.', { reference: detail.reference }))
+      window.dispatchEvent(new Event(EVENEMENT_SESSION))
       setDetail(null); liste.recharger()
     } catch (err) { setErreur(extraireErreur(err)) }
   }
@@ -111,8 +113,8 @@ export default function ListeVentes({ modeRecus = false }: { modeRecus?: boolean
         pied={<>
           <button className="btn-secondaire" onClick={() => setDetail(null)}>{t('Fermer')}</button>
           {detail && <button className="btn-secondaire" onClick={() => voirRecu(detail)}><Printer size={16} /> {' '}{t('Reçu')}</button>}
-          {detail?.statut === 'VALIDEE' && resteARetourner && ['ADMIN', 'PHARMACIEN', 'CAISSIER'].includes(utilisateur?.role ?? '') && !annulation && <button className="btn-secondaire" onClick={() => { setVenteRetour(detail); setDetail(null) }}><Undo2 size={16} /> {' '}{t('Retour partiel')}</button>}
-          {detail?.statut === 'VALIDEE' && !aDesRetours && ['ADMIN', 'PHARMACIEN', 'CAISSIER'].includes(utilisateur?.role ?? '') && !annulation && <button className="btn-danger" onClick={() => setAnnulation(true)}>{t('Annuler cette vente')}</button>}
+          {detail?.statut === 'VALIDEE' && resteARetourner && peutGerer('ventes') && !annulation && <button className="btn-secondaire" onClick={() => { setVenteRetour(detail); setDetail(null) }}><Undo2 size={16} /> {' '}{t('Retour partiel')}</button>}
+          {detail?.statut === 'VALIDEE' && !aDesRetours && peutGerer('ventes') && !annulation && <button className="btn-danger" onClick={() => setAnnulation(true)}>{t('Annuler cette vente')}</button>}
         </>}>
         {detail && (
           <div className="space-y-4">

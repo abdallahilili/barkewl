@@ -1,3 +1,4 @@
+import { EVENEMENT_SESSION } from '../../composants/BarreSession'
 import { MapPin, Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react'
 import { KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -186,6 +187,7 @@ export default function NouvelleVente() {
         montant_recu: especes > 0 && montantRecu !== '' ? Number(montantRecu) : null,
       })
       setModalePaiement(false); setPanier([]); setClient(null); setRecu(data)
+      window.dispatchEvent(new Event(EVENEMENT_SESSION))
       notifier.succes(t('Vente {reference} enregistrée.', { reference: data.reference }))
     } catch (e) { setErreurPaiement(extraireErreur(e)) }
     finally { setEnvoi(false) }
@@ -214,7 +216,7 @@ export default function NouvelleVente() {
         actions={<span className="text-xs text-slate-500">{t('F2 : rechercher · F9 : encaisser')}</span>} />
       <div className="grid gap-4 lg:grid-cols-[1fr_400px]">
         <section>
-          <div className="relative sticky top-16 z-10 -mx-2 bg-[#F3F6F8] px-2 pb-2 pt-1">
+          <div className="relative sticky top-[calc(4rem+var(--barre-session,0px))] z-10 -mx-2 bg-[#F3F6F8] px-2 pb-2 pt-1">
             <input ref={champRecherche} autoFocus className="champ py-3 text-base" value={texte} onChange={(e) => setTexte(e.target.value)} onKeyDown={surEntree}
               placeholder={t('Scannez un code-barres ou tapez le nom du médicament…')} aria-label={t('Recherche de médicament')} />
             {recherche && <span className="absolute end-5 top-[1.15rem] text-xs text-slate-400">{t('Recherche…')}</span>}
@@ -263,7 +265,7 @@ export default function NouvelleVente() {
           </div>
         </section>
 
-        <aside ref={panierRef} className="carte flex flex-col self-start lg:sticky lg:top-[4.75rem] lg:max-h-[calc(100vh-9.5rem)]">
+        <aside ref={panierRef} className="carte flex flex-col self-start lg:sticky lg:top-[calc(4.75rem+var(--barre-session,0px))] lg:max-h-[calc(100vh-9.5rem-var(--barre-session,0px))]">
           <div className="border-b border-slate-200 px-4 py-3"><h2 className="font-semibold">{t('Panier')}</h2></div>
           <div className="max-h-[52vh] divide-y divide-slate-100 overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1">
             {panier.length === 0 && <p className="px-4 py-8 text-center text-sm text-slate-500">{t('Le panier est vide. Recherchez un médicament pour l\'ajouter.')}</p>}

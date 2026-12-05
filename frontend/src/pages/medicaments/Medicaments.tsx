@@ -11,8 +11,9 @@ import { prixVenteSuggere } from '../../utilitaires/prix'
 
 import { t } from '../../i18n'
 export default function Medicaments() {
-  const { utilisateur } = useAuth()
-  const admin = utilisateur?.role === 'ADMIN'
+  const { peutGerer, droit } = useAuth()
+  const admin = peutGerer('medicaments')
+  const voirPrixAchat = droit('prix_achat')
   const [detail, setDetail] = useState<Medicament | null>(null)
   const rayonnages = gestionRayonnagesActive()
 
@@ -36,7 +37,7 @@ export default function Medicaments() {
           { cle: 'dosage', titre: 'Dosage', tri: 'dosage', cacheParDefaut: true },
           { cle: 'laboratoire', titre: 'Laboratoire', tri: 'laboratoire', cacheParDefaut: true },
           { cle: 'categorie_nom', titre: 'Catégorie', rendu: (m) => m.categorie_nom ?? '—' },
-          ...(admin ? [{ cle: 'prix_achat', titre: 'Prix d\'achat', alignement: 'droite' as const, tri: 'prix_achat', rendu: (m: Medicament) => formaterMontant(m.prix_achat) }] : []),
+          ...(voirPrixAchat ? [{ cle: 'prix_achat', titre: 'Prix d\'achat', alignement: 'droite' as const, tri: 'prix_achat', rendu: (m: Medicament) => formaterMontant(m.prix_achat) }] : []),
           { cle: 'prix_vente', titre: 'Prix de vente', alignement: 'droite', tri: 'prix_vente', rendu: (m) => formaterMontant(m.prix_vente) },
           { cle: 'stock_total', titre: 'Stock', alignement: 'droite', tri: 'stock_total',
             rendu: (m) => <span className={m.stock_minimum > 0 && m.stock_total <= m.stock_minimum * m.unites_par_boite ? 'font-semibold text-red-700' : ''}>{m.unites_par_boite > 1 ? m.stock_texte : formaterNombre(m.stock_total)}</span> },

@@ -10,7 +10,7 @@ from apps.achats.models import Achat
 from apps.caisse.models import MouvementCaisse, SessionCaisse
 from apps.caisse.serializers import SessionCaisseSerializer
 from apps.caisse.services import detail_par_mode
-from apps.commun.constantes import ADMIN, CAISSIER, MAGASINIER, PHARMACIEN, ROLES_SANS_PRIX_ACHAT, TOUS_LES_ROLES
+from apps.commun.droits import a_droit, peut_voir
 from apps.commun import sauvegarde
 from apps.commun.exceptions import ErreurMetier
 from apps.commun.utilitaires import plage_dates
@@ -36,7 +36,7 @@ class RapportVentesView(APIView):
     Chaque ligne : `brut` (ventes validées), `retours` (retours clients de la période) et `total` (net = brut - retours).
     """
 
-    roles_lecture = ()
+    module = "rapports"
 
     def get(self, request):
         debut, fin = plage_dates(request.query_params)
@@ -97,7 +97,7 @@ class RapportVentesView(APIView):
 
 
 class RapportAchatsView(APIView):
-    roles_lecture = ()
+    module = "rapports"
 
     def get(self, request):
         debut, fin = plage_dates(request.query_params)
@@ -120,7 +120,7 @@ class RapportAchatsView(APIView):
 
 
 class RapportCaisseView(APIView):
-    roles_lecture = ()
+    module = "rapports"
 
     def get(self, request):
         debut, fin = plage_dates(request.query_params)
@@ -158,7 +158,7 @@ CATEGORIES_MOUVEMENTS = {
 class RapportMouvementsView(APIView):
     """Mouvements de stock : entrées, sorties, transferts, ajustements."""
 
-    roles_lecture = (MAGASINIER,)
+    module = "stock_gestion"
 
     def get(self, request):
         debut, fin = plage_dates(request.query_params, 30)
@@ -188,7 +188,7 @@ class RapportMouvementsView(APIView):
 class RapportStockView(APIView):
     """?type=etat|valeur|faible|ruptures|peremption"""
 
-    roles_lecture = (MAGASINIER,)
+    module = "stock_gestion"
 
     def get(self, request):
         type_rapport = request.query_params.get("type", "etat")
@@ -197,7 +197,7 @@ class RapportStockView(APIView):
 
         depot = Depot.objects.filter(pk=depot_id).first() if depot_id else None
         alerte = alertes.construire_alertes(depot, limite=1000)
-        sans_prix = request.user.role in ROLES_SANS_PRIX_ACHAT
+        sans_prix = not a_droit(request, "prix_achat")
         if type_rapport == "valeur":
             if sans_prix:
                 raise ErreurMetier("La valeur du stock (prix d'achat) est réservée au propriétaire.")
@@ -238,20 +238,21 @@ class RapportStockView(APIView):
 class TableauDeBordView(APIView):
     """Indicateurs du tableau de bord, adaptés au rôle."""
 
-    roles_lecture = TOUS_LES_ROLES
+    module = "tableau_de_bord"
 
     def get(self, request):
         role = request.user.role
+        voit_tout = a_droit(request, "voir_tout")
         aujourdhui = timezone.localdate()
         debut, fin = plage_dates(request.query_params, jours_par_defaut=0)
         donnees = {"date": aujourdhui, "role": role, "periode": {"date_debut": debut, "date_fin": fin}}
 
-        if role in (ADMIN, CAISSIER, PHARMACIEN):
+        if peut_voir(request, "ventes"):
             ventes = Vente.objects.filter(statut="VALIDEE", date_vente__date__range=(debut, fin))
-            if role == CAISSIER:
+            if not voit_tout:
                 ventes = ventes.filter(caissier=request.user)
             agregat = ventes.aggregate(nombre=Count("id"), total=_somme("total"))
-            retours = calculs.retours_periode(debut, fin, caissier=request.user.pk if role == CAISSIER else None)
+            retours = calculs.retours_periode(debut, fin, caissier=None if voit_tout else request.user.pk)
             retours_total = retours.aggregate(t=_somme("total"))["t"]
             # Chiffre d'affaires net : les retours clients de la période sont déduits.
             donnees["ventes_aujourdhui"] = {"nombre": agregat["nombre"], "total": agregat["total"] - retours_total,
@@ -269,7 +270,7 @@ class TableauDeBordView(APIView):
             else:
                 donnees["session_caisse"] = None
 
-        if role == ADMIN:
+        if peut_voir(request, "rapports"):
             achats = Achat.objects.filter(statut="VALIDE", date_achat__range=(debut, fin)).aggregate(nombre=Count("id"), total=_somme("total"))
             donnees["achats_aujourdhui"] = {"nombre": achats["nombre"], "total": achats["total"]}
             donnees["dettes_fournisseurs"] = Achat.objects.filter(statut="VALIDE").aggregate(
@@ -278,9 +279,9 @@ class TableauDeBordView(APIView):
             donnees["sauvegarde"] = {"derniere": etat["derniere"], "en_retard": etat["en_retard"],
                                     "usb_en_retard": etat["usb"]["en_retard"], "usb_derniere_copie": etat["usb"]["derniere_copie"]}
 
-        if role in (ADMIN, MAGASINIER, PHARMACIEN):
+        if peut_voir(request, "stock_gestion"):
             donnees["stock"] = alertes.calculer_synthese()
-            if role in ROLES_SANS_PRIX_ACHAT:
+            if not a_droit(request, "prix_achat"):
                 donnees["stock"].pop("valeur_totale", None)
             alerte = alertes.construire_alertes(limite=8)
             donnees["alertes"] = {k: alerte[k] for k in ("stock_faible", "ruptures", "peremption_proche", "perimes")}

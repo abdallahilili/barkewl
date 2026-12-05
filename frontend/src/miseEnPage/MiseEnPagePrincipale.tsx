@@ -2,6 +2,7 @@ import { ChevronDown, KeyRound, LogOut, Menu, Plus, ShoppingCart, User, X } from
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { BandeauLicence } from "../composants/BandeauLicence";
+import { BarreSession } from "../composants/BarreSession";
 import { ChoixLangue } from "../composants/ChoixLangue";
 import { LogoRaqeem } from "../composants/LogoRaqeem";
 import { Champ } from "../composants/Champ";
@@ -226,7 +227,7 @@ export function MiseEnPagePrincipale() {
   const menuUtilisateur = (
     <div className="relative" ref={zoneUtilisateur}>
       <button type="button" onClick={() => setMenuCompte((v) => !v)} aria-expanded={menuCompte} aria-haspopup="menu"
-        title={`${utilisateur?.nom_complet ?? ""} — ${utilisateur ? libelleRole(utilisateur.role) : ""}`}
+        title={`${utilisateur?.nom_complet ?? ""} — ${utilisateur ? libelleRole(utilisateur.role, utilisateur.role_nom) : ""}`}
         aria-label={utilisateur?.nom_complet ?? t('Mon compte')}
         className={`rounded-full p-0.5 ring-2 transition ${menuCompte ? "ring-marque-300" : "ring-transparent hover:ring-slate-200"}`}>
         {avatar("h-10 w-10", 20)}
@@ -237,7 +238,7 @@ export function MiseEnPagePrincipale() {
             {avatar("h-10 w-10", 20)}
             <div className="min-w-0 leading-tight">
               <p className="truncate font-semibold text-nuit-800">{utilisateur?.nom_complet}</p>
-              <p className="truncate text-xs text-marque-700">{utilisateur ? libelleRole(utilisateur.role) : ""}</p>
+              <p className="truncate text-xs text-marque-700">{utilisateur ? libelleRole(utilisateur.role, utilisateur.role_nom) : ""}</p>
             </div>
           </div>
           <div className="p-1.5">
@@ -295,6 +296,7 @@ export function MiseEnPagePrincipale() {
         </div>
       </header>
 
+      <BarreSession />
       <BandeauLicence />
       <main className="mx-auto max-w-[1400px] p-4 pb-14 sm:p-6 sm:pb-14">
         <Outlet />

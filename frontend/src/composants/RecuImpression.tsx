@@ -37,7 +37,7 @@ export function RecuImpression({ recu, onFermer }: { recu: Recu | null; onFermer
             {/* ── Outer frame = top half of A4 with rounded border ── */}
             <div className="recu-cadre">
 
-              <EnTeteDocument identite={recu.pharmacie} />
+              <EnTeteDocument identite={recu.pharmacie} depot={recu.depot} />
 
               {/* ── Info grid: 2 columns, clean labels & values without dotted lines ── */}
               <div className="recu-info-grille">

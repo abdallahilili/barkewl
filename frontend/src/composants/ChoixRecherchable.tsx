@@ -23,8 +23,8 @@ export function ChoixRecherchable({ source, valeur, onChange, disabled }: {
   disabled?: boolean
 }) {
   const notifier = useNotifier()
-  const { utilisateur } = useAuth()
-  const peutAjouter = utilisateur?.role === 'ADMIN'
+  const { peutGerer } = useAuth()
+  const peutAjouter = peutGerer('administration')
   const chargees = useOptions<{ id: number }>(source.endpoint, source.params)
   const [ajoutees, setAjoutees] = useState<{ id: number }[]>([])
   const options = useMemo(() => [...chargees, ...ajoutees.filter((a) => !chargees.some((c) => c.id === a.id))], [chargees, ajoutees])

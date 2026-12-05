@@ -8,9 +8,10 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.commun.constantes import ADMIN, MAGASINIER, ROLES_SANS_PRIX_ACHAT, TOUS_LES_ROLES, StatutDocument
+from apps.commun.constantes import StatutDocument
+from apps.commun.droits import a_droit
 from apps.commun.exceptions import ErreurMetier
-from apps.commun.parametres import obtenir_entier
+from apps.commun.parametres import identite_documents, obtenir_entier
 from apps.commun.utilitaires import lire_date
 from apps.commun.vues_base import ViewSetLecture
 from apps.licence import offres
@@ -27,8 +28,8 @@ class StockViewSet(ViewSetLecture):
     """État du stock : une ligne par lot et par dépôt."""
 
     serializer_class = StockSerializer
-    roles_lecture = TOUS_LES_ROLES
-    roles_ecriture = (MAGASINIER,)
+    module = "stock_gestion"
+    lecture_libre = True
     search_fields = [
         "lot__medicament__nom", "lot__medicament__nom_generique", "lot__medicament__code",
         "lot__medicament__code_barre", "lot__numero_lot",
@@ -74,7 +75,7 @@ class StockViewSet(ViewSetLecture):
         from apps.depots.models import Depot
 
         synthese = alertes.calculer_synthese(Depot.objects.filter(pk=depot).first() if depot else None)
-        if request.user.role in ROLES_SANS_PRIX_ACHAT:
+        if not a_droit(request, "prix_achat"):
             synthese.pop("valeur_totale", None)   # valeur au prix d'achat : réservée au propriétaire
         return Response(synthese)
 
@@ -109,8 +110,7 @@ class MouvementStockViewSet(ViewSetLecture):
     """Historique du stock (lecture seule : aucune modification ni suppression possible)."""
 
     serializer_class = MouvementStockSerializer
-    roles_lecture = (MAGASINIER,)
-    roles_ecriture = ()
+    module = "stock_gestion"
     search_fields = ["medicament__nom", "lot__numero_lot", "reference", "motif"]
     ordering_fields = ["date_mouvement", "quantite", "type_mouvement", "medicament__nom"]
     ordering = ["-date_mouvement", "-id"]
@@ -141,8 +141,7 @@ class TransfertViewSet(viewsets.ModelViewSet):
         offres.exiger_fonction("transferts")   # inclus dans les offres Professionnel et Réseau
 
     serializer_class = TransfertSerializer
-    roles_lecture = (MAGASINIER,)
-    roles_ecriture = (MAGASINIER,)
+    module = "transferts"
     http_method_names = ["get", "post", "put", "patch", "head", "options"]
     search_fields = ["reference", "note", "depot_source__nom", "depot_destination__nom"]
     ordering_fields = ["date_transfert", "reference", "statut"]
@@ -155,6 +154,12 @@ class TransfertViewSet(viewsets.ModelViewSet):
         if self.request.query_params.get("statut"):
             qs = qs.filter(statut=self.request.query_params["statut"])
         return qs
+
+    @action(detail=True, methods=["get"], url_path="impression")
+    def impression(self, request, pk=None):
+        """Identité de la pharmacie pour l'en-tête du bordereau de transfert (à part de la liste : logo et en-tête sont lourds)."""
+        self.get_object()
+        return Response({"pharmacie": identite_documents()})
 
     @action(detail=True, methods=["post"], url_path="valider")
     def valider(self, request, pk=None):
@@ -170,8 +175,7 @@ class TransfertViewSet(viewsets.ModelViewSet):
 
 
 class InventaireViewSet(viewsets.ModelViewSet):
-    roles_lecture = (MAGASINIER,)
-    roles_ecriture = (MAGASINIER,)
+    module = "stock_gestion"
     http_method_names = ["get", "post", "head", "options"]
     search_fields = ["reference", "note", "depot__nom"]
     ordering_fields = ["date_creation", "reference", "statut"]
@@ -237,8 +241,8 @@ class InventaireViewSet(viewsets.ModelViewSet):
 
 
 class AlertesView(APIView):
-    roles_lecture = TOUS_LES_ROLES
-    roles_ecriture = ()
+    module = "stock_etat"
+    lecture_libre = True
 
     def get(self, request):
         from apps.depots.models import Depot

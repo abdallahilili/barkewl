@@ -22,18 +22,18 @@ OFFRES = {
     },
     PRO: {
         "nom": "Professionnel", "max_utilisateurs": 10, "roles": (ADMIN, PHARMACIEN, CAISSIER, MAGASINIER),
-        "fonctions": {"transferts", "facturation", "approbation"},
+        "fonctions": {"transferts", "facturation", "approbation", "roles_personnalises"},
     },
     RESEAU: {
         "nom": "Réseau", "max_utilisateurs": None, "roles": (ADMIN, PHARMACIEN, CAISSIER, MAGASINIER),
-        "fonctions": {"transferts", "facturation", "approbation", "reseau"},
+        "fonctions": {"transferts", "facturation", "approbation", "reseau", "roles_personnalises"},
     },
 }
 
 # Modules de l'interface liés à une fonction d'offre (absents du menu si l'offre ne l'inclut pas).
 MODULES_PAR_FONCTION = {"transferts": "transferts", "facturation": "facturation"}
 NOMS_FONCTIONS = {"transferts": "les transferts entre dépôts", "facturation": "les devis, bons de livraison et factures",
-                  "approbation": "l'approbation par code PIN"}
+                  "approbation": "l'approbation par code PIN", "roles_personnalises": "les rôles personnalisés"}
 
 
 class FonctionHorsOffre(APIException):
@@ -70,6 +70,12 @@ def exiger_fonction(fonction):
 
 
 def modules_autorises(modules):
-    """Retire du menu les modules dont la fonction n'est pas dans l'offre."""
+    """Retire du menu les modules dont la fonction n'est pas dans l'offre, ou que le propriétaire a désactivés
+    dans les paramètres (facturation, dépenses)."""
+    from apps.commun.parametres import obtenir_booleen
+
     retires = {m for f, m in MODULES_PAR_FONCTION.items() if not a_la_fonction(f)}
+    for parametre, module in (("facturation_active", "facturation"), ("depenses_active", "depenses")):
+        if not obtenir_booleen(parametre):
+            retires.add(module)
     return [m for m in modules if m not in retires]

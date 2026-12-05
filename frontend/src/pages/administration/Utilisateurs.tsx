@@ -1,5 +1,6 @@
-import { KeyRound, ShieldCheck } from 'lucide-react'
+import { KeyRound, ShieldCheck, Shield } from 'lucide-react'
 import { FormEvent, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Badge } from '../../composants/Badge'
 import { Champ } from '../../composants/Champ'
 import { MessageErreur } from '../../composants/EnTetePage'
@@ -9,20 +10,15 @@ import { PageCrud } from '../../composants/PageCrud'
 import { t } from '../../i18n'
 import { api } from '../../services/api'
 import { EtatLicence, lireLicence } from '../../services/licence'
-import type { ReponsePaginee, Role, Utilisateur } from '../../types'
+import type { ReponsePaginee, RoleDefinition, Utilisateur } from '../../types'
 import { actionsActivation } from '../../utilitaires/actionsMasse'
 import { extraireErreur } from '../../utilitaires/erreurs'
 import { libelleRole } from '../../utilitaires/formatage'
 
-/** Les quatre rôles, chacun expliqué en une phrase. */
-const ROLES: { code: Role; description: string; ton: 'bleu' | 'vert' | 'orange' | 'gris' }[] = [
-  { code: 'ADMIN', description: 'Voit et fait tout : argent, prix, personnel.', ton: 'bleu' },
-  { code: 'PHARMACIEN', description: 'Vend, gère le stock et approuve les annulations. Ne voit pas vos marges et ne change pas les prix.', ton: 'vert' },
-  { code: 'CAISSIER', description: 'Vend et encaisse, rien d\'autre.', ton: 'orange' },
-  { code: 'MAGASINIER', description: 'Reçoit les marchandises, fait les inventaires, retire les produits périmés.', ton: 'gris' },
-]
-const tonRole = (role: Role) => ROLES.find((r) => r.code === role)?.ton ?? 'gris'
-const peutApprouver = (role: Role) => role === 'ADMIN' || role === 'PHARMACIEN'
+const TONS_ORIGINE: Record<string, 'bleu' | 'vert' | 'orange' | 'gris'> = { ADMIN: 'bleu', PHARMACIEN: 'vert', CAISSIER: 'orange', MAGASINIER: 'gris' }
+const tonRole = (code: string) => TONS_ORIGINE[code] ?? 'gris'
+/** Description d'un rôle : traduite pour les rôles d'origine, telle que saisie pour un rôle créé par le propriétaire. */
+const descriptionRole = (r: RoleDefinition) => (r.systeme ? t(r.description) : r.description)
 
 export default function Utilisateurs() {
   const notifier = useNotifier()
@@ -34,15 +30,19 @@ export default function Utilisateurs() {
   const [pin, setPin] = useState('')
   const [erreur, setErreur] = useState<string | null>(null)
   const [version, setVersion] = useState(0)
+  const [roles, setRoles] = useState<RoleDefinition[]>([])
 
   useEffect(() => {
+    api.get<ReponsePaginee<RoleDefinition>>('/roles/', { params: { taille_page: 200 } }).then((r) => setRoles(r.data.resultats)).catch(() => undefined)
     lireLicence().then(setLicence).catch(() => undefined)
     api.get<ReponsePaginee<Utilisateur>>('/utilisateurs/', { params: { taille_page: 500 } })
       .then((r) => setActifs(r.data.resultats.filter((u) => u.actif).length)).catch(() => undefined)
   }, [version])
 
   const offre = licence?.offre_details
-  const rolesOffre = offre?.roles ?? ROLES.map((r) => r.code)
+  // Un rôle est disponible si l'offre le comprend (rôles d'origine) ou autorise les rôles personnalisés.
+  const roleDisponible = (r: RoleDefinition) => !offre || (r.systeme ? offre.roles.includes(r.code) : offre.fonctions.includes('roles_personnalises'))
+  const peutApprouver = (code: string) => !!roles.find((r) => r.code === code)?.permissions.approbation
 
   const reinitialiser = async (e: FormEvent) => {
     e.preventDefault()
@@ -82,19 +82,22 @@ export default function Utilisateurs() {
       )}
 
       <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {ROLES.map((r) => {
-          const inclus = rolesOffre.includes(r.code)
+        {roles.map((r) => {
+          const inclus = roleDisponible(r)
           return (
             <div key={r.code} className={`carte p-4 ${inclus ? '' : 'opacity-50'}`}>
               <div className="mb-1 flex items-center justify-between gap-2">
-                <Badge ton={r.ton}>{libelleRole(r.code)}</Badge>
-                {!inclus && <span className="text-xs text-slate-500">{t('Offre supérieure')}</span>}
+                <Badge ton={tonRole(r.code)}>{libelleRole(r.code, r.nom)}</Badge>
+                {!inclus ? <span className="text-xs text-slate-500">{t('Offre supérieure')}</span> : <span className="text-xs text-slate-400">{t('{n} utilisateur(s)', { n: r.nombre_utilisateurs })}</span>}
               </div>
-              <p className="text-sm text-slate-600">{t(r.description)}</p>
+              <p className="text-sm text-slate-600">{descriptionRole(r)}</p>
             </div>
           )
         })}
       </div>
+      <p className="mb-4 text-sm">
+        <Link to="/administration/roles" className="lien inline-flex items-center gap-1"><Shield size={14} />{t('Gérer les rôles et leurs permissions')}</Link>
+      </p>
 
       <PageCrud<Utilisateur>
         key={version}
@@ -104,7 +107,7 @@ export default function Utilisateurs() {
         colonnes={[
           { cle: 'nom_complet', titre: 'Nom', tri: 'nom', rendu: (u) => <span className="font-medium">{u.nom_complet}</span> },
           { cle: 'identifiant', titre: 'Identifiant', tri: 'identifiant' },
-          { cle: 'role', titre: 'Rôle', tri: 'role', rendu: (u) => <Badge ton={tonRole(u.role)}>{libelleRole(u.role)}</Badge> },
+          { cle: 'role', titre: 'Rôle', tri: 'role', rendu: (u) => <Badge ton={tonRole(u.role)}>{libelleRole(u.role, u.role_nom)}</Badge>, exportRendu: (u) => u.role_nom ?? u.role },
           { cle: 'pin', titre: 'Code PIN', rendu: (u) => (peutApprouver(u.role)
             ? <Badge ton={u.pin_defini ? 'vert' : 'orange'}>{u.pin_defini ? t('Défini') : t('À définir')}</Badge>
             : <span className="text-slate-400">—</span>) },
@@ -116,8 +119,8 @@ export default function Utilisateurs() {
           { nom: 'prenom', libelle: t('Prénom'), type: 'texte' },
           { nom: 'nom', libelle: t('Nom'), type: 'texte', requis: true },
           { nom: 'role', libelle: t('Rôle'), type: 'select', requis: true, defaut: 'CAISSIER',
-            aide: t('Propriétaire : tout. Pharmacien : vente + stock + approbations. Vendeur : vente. Magasinier : stock.'),
-            options: ROLES.filter((r) => rolesOffre.includes(r.code)).map((r) => ({ valeur: r.code, libelle: libelleRole(r.code) })) },
+            aide: t('Les droits de chaque rôle se règlent dans « Rôles et permissions ».'),
+            options: roles.filter(roleDisponible).map((r) => ({ valeur: r.code, libelle: libelleRole(r.code, r.nom) })) },
           { nom: 'email', libelle: t('E-mail'), type: 'email' },
           { nom: 'telephone', libelle: t('Téléphone'), type: 'texte' },
           { nom: 'mot_de_passe', libelle: t('Mot de passe'), type: 'motdepasse', requis: true, aide: t('8 caractères minimum.'), masque: (_f, enEdition) => !enEdition },

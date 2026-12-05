@@ -34,10 +34,11 @@ export default function DocumentVenteDetail() {
   const navigate = useNavigate()
   const notifier = useNotifier()
   const confirmer = useConfirmer()
-  const { utilisateur } = useAuth()
-  const admin = utilisateur?.role === 'ADMIN'
-  const caissier = utilisateur?.role === 'CAISSIER'
-  const magasinier = utilisateur?.role === 'MAGASINIER'
+  const { utilisateur, peutGerer, droit } = useAuth()
+  const gereFacturation = peutGerer('facturation')
+  // Facturer et encaisser exigent aussi de pouvoir gérer les ventes ; sans « voir tout », seulement ses propres documents.
+  const gereVentes = gereFacturation && peutGerer('ventes')
+  const voitTout = droit('voir_tout')
 
   const clients = useOptions<Client>('/clients/', { actif: 1 })
   const depots = useOptions<Depot>('/depots/', { actif: 1 })
@@ -164,8 +165,8 @@ export default function DocumentVenteDetail() {
 
   if (chargement) return <Chargement />
   const majLigne = (cle: number, partiel: Partial<LigneSaisie>) => setLignes((x) => x.map((l) => (l.cle === cle ? { ...l, ...partiel } : l)))
-  const peutGererDevis = admin || magasinier || caissier
-  const peutPayer = admin || caissier
+  const peutGererDevis = gereFacturation
+  const peutPayer = gereVentes
 
   const appliquerMarge = () => {
     const pourcentage = Number(marge)
@@ -197,7 +198,7 @@ export default function DocumentVenteDetail() {
           {doc && modifiable && peutGererDevis && <button className="btn-secondaire" onClick={annulerDevis}>{t('Annuler le devis')}</button>}
           {modifiable && peutGererDevis && <button className="btn-secondaire" disabled={occupe} onClick={() => enregistrerDevis()}>{t('Enregistrer le devis')}</button>}
           {modifiable && peutGererDevis && <button className="btn-primaire" disabled={occupe} onClick={ouvrirBL}>{t('Valider en bon de livraison')}</button>}
-          {doc?.etape === 'BON_LIVRAISON' && (admin || (caissier && doc.personnel === utilisateur?.id)) && <button className="btn-primaire" onClick={facturer}>{t('Facturer')}</button>}
+          {doc?.etape === 'BON_LIVRAISON' && (gereVentes && (voitTout || doc.personnel === utilisateur?.id)) && <button className="btn-primaire" onClick={facturer}>{t('Facturer')}</button>}
           {doc?.etape === 'FACTURE' && Number(doc.reste_a_payer) > 0 && peutPayer && (
             <button className="btn-primaire" onClick={() => { setPaye({ montant: String(doc.reste_a_payer), mode: modes.find((m) => m.type === 'ESPECES')?.id?.toString() ?? '' }); setModalePaiement(true) }}>{t('Enregistrer un paiement')}</button>
           )}

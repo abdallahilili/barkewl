@@ -127,3 +127,23 @@ class TestParametresDocuments(BaseTest):
         self.assertTrue(message_vide("<div><br></div>"))
         self.assertTrue(message_vide("<p>&nbsp;</p>"))
         self.assertFalse(message_vide("<b>Merci</b>"))
+
+
+class TestEnteteDocuments(BaseTest):
+    def test_sous_titre_contacts_et_depot_dans_l_identite(self):
+        from apps.commun.parametres import identite_documents
+        from apps.commun.models import Parametre
+
+        for cle, valeur in (("sous_titre_pharmacie", "Service de pharmacie"), ("sous_titre_pharmacie_ar", "خدمة الصيدلية"),
+                            ("telephone_pharmacie", "31177008"), ("whatsapp_pharmacie", "31177008"), ("email_pharmacie", "a@b.c")):
+            Parametre.objects.update_or_create(cle=cle, defaults={"valeur": valeur})
+        identite = identite_documents()
+        self.assertEqual(identite["sous_titre"], "Service de pharmacie")
+        self.assertEqual(identite["sous_titre_ar"], "خدمة الصيدلية")
+        self.assertEqual(identite["telephone"], "31177008")
+        self.assertFalse(identite["afficher_depot"], "le dépôt n'est pas imprimé par défaut")
+        Parametre.objects.update_or_create(cle="afficher_contacts_documents", defaults={"valeur": "0"})
+        Parametre.objects.update_or_create(cle="afficher_depot_documents", defaults={"valeur": "1"})
+        identite = identite_documents()
+        self.assertEqual((identite["telephone"], identite["whatsapp"], identite["email"]), ("", "", ""))
+        self.assertTrue(identite["afficher_depot"])

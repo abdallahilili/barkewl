@@ -20,15 +20,15 @@ from .serializers import CategorieSerializer, DosageSerializer, FormeSerializer,
 class CategorieViewSet(ViewSetGestion):
     queryset = Categorie.objects.all()
     serializer_class = CategorieSerializer
-    roles_lecture = TOUS_LES_ROLES
-    roles_ecriture = ()
+    module = "administration"
+    lecture_libre = True
     search_fields = ["nom"]
 
 
 class ReferentielActifViewSet(ViewSetGestion):
     """Liste simple (nom + état) lue par tous les rôles, modifiée par l'administrateur ; ?actif=0|1 filtre par état."""
-    roles_lecture = TOUS_LES_ROLES
-    roles_ecriture = ()
+    module = "administration"
+    lecture_libre = True
     search_fields = ["nom"]
     ordering_fields = ["nom"]
 
@@ -52,9 +52,9 @@ class DosageViewSet(ReferentielActifViewSet):
 
 class MedicamentViewSet(ViewSetGestion):
     serializer_class = MedicamentSerializer
-    roles_lecture = TOUS_LES_ROLES
-    roles_ecriture = ()
-    roles_par_action = {"historique": (MAGASINIER,)}
+    module = "medicaments"
+    lecture_libre = True
+    modules_par_action = {"historique": "stock_gestion"}
     search_fields = [
         "nom", "nom_generique", "code", "code_barre", "forme", "dosage", "unite", "laboratoire",
         "emplacement", "nom_unite_detail", "categorie__nom",
@@ -185,8 +185,8 @@ class MedicamentViewSet(ViewSetGestion):
 
 class LotViewSet(ViewSetGestion):
     serializer_class = LotSerializer
-    roles_lecture = TOUS_LES_ROLES
-    roles_ecriture = (MAGASINIER,)
+    module = "lots"
+    lecture_libre = True
     search_fields = ["numero_lot", "medicament__nom", "medicament__code", "medicament__code_barre"]
     ordering_fields = ["date_peremption", "numero_lot", "medicament__nom", "quantite_actuelle", "date_creation"]
     ordering = ["date_peremption", "id"]

@@ -3,7 +3,7 @@ import { api } from '../services/api'
 import * as auth from '../services/auth'
 import type { Parametre, Utilisateur } from '../types'
 import {
-  definirAdressePharmacie, definirCopyrightDocuments, definirDevise, definirGestionRayonnages, definirLogoPharmacie,
+  definirAdressePharmacie, definirCopyrightDocuments, definirDevise, definirEntreeSortieManuelle, definirGestionRayonnages, definirLogoPharmacie,
   definirNomPharmacie, definirTelephonePharmacie,
 } from '../utilitaires/formatage'
 
@@ -13,6 +13,12 @@ interface ContexteAuth {
   connecter: (identifiant: string, motDePasse: string) => Promise<void>
   deconnecter: () => void
   peut: (module: string) => boolean
+  /** « Gérer » sur le module (créer, modifier, annuler) : un rôle « Voir » seulement n'a que la lecture. */
+  peutGerer: (module: string) => boolean
+  /** Droit particulier : « prix_achat », « approbation » ou « voir_tout ». */
+  droit: (droit: string) => boolean
+  /** Recharge l'utilisateur (ses modules changent quand le propriétaire active ou désactive une fonction). */
+  rafraichir: () => Promise<void>
 }
 
 const Contexte = createContext<ContexteAuth | null>(null)
@@ -22,6 +28,7 @@ async function chargerParametresGlobaux() {
     const { data } = await api.get<Parametre[]>('/parametres/')
     definirDevise(data.find((p) => p.cle === 'devise')?.valeur ?? 'MRU')
     definirGestionRayonnages(data.find((p) => p.cle === 'gestion_rayonnages_active')?.valeur === '1')
+    definirEntreeSortieManuelle(data.find((p) => p.cle === 'entree_sortie_manuelle_active')?.valeur !== '0')
     definirNomPharmacie(data.find((p) => p.cle === 'nom_pharmacie')?.valeur ?? 'PHARMACIE')
     definirLogoPharmacie(data.find((p) => p.cle === 'logo_pharmacie')?.valeur ?? '')
     definirAdressePharmacie(data.find((p) => p.cle === 'adresse_pharmacie')?.valeur ?? '')
@@ -57,8 +64,17 @@ export function FournisseurAuth({ children }: { children: ReactNode }) {
   }, [])
 
   const peut = useCallback((module: string) => !!utilisateur?.modules.includes(module), [utilisateur])
+  const peutGerer = useCallback((module: string) => utilisateur?.permissions?.[module] === 'gerer', [utilisateur])
+  const droit = useCallback((nom: string) => utilisateur?.permissions?.[nom] === true, [utilisateur])
 
-  return <Contexte.Provider value={{ utilisateur, chargement, connecter, deconnecter, peut }}>{children}</Contexte.Provider>
+  const rafraichir = useCallback(async () => {
+    try {
+      const { data } = await api.get<Utilisateur>('/auth/moi/')
+      setUtilisateur(data)
+    } catch { /* l'utilisateur actuel reste affiché */ }
+  }, [])
+
+  return <Contexte.Provider value={{ utilisateur, chargement, connecter, deconnecter, peut, peutGerer, droit, rafraichir }}>{children}</Contexte.Provider>
 }
 
 export function useAuth() {

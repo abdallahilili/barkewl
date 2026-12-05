@@ -35,7 +35,7 @@ class RapportProduitsView(APIView):
       dormants : produits en stock qui ne se sont pas vendus depuis `jours` jours (90 par défaut).
     """
 
-    roles_lecture = ()
+    module = "rapports"
 
     def get(self, request):
         type_rapport = request.query_params.get("type", "plus_vendus")
@@ -120,7 +120,7 @@ class RapportProduitsView(APIView):
 class RapportBeneficeView(APIView):
     """Bénéfice estimé = ventes (nettes des retours) − coût d'achat des produits vendus − dépenses de la période."""
 
-    roles_lecture = ()
+    module = "rapports"
 
     def get(self, request):
         debut, fin = plage_dates(request.query_params)
@@ -147,7 +147,7 @@ class RapportBeneficeView(APIView):
 class RapportFournisseurView(APIView):
     """Relevé de compte d'un fournisseur (?fournisseur=ID) : achats validés, paiements, solde courant."""
 
-    roles_lecture = ()
+    module = "rapports"
 
     def get(self, request):
         identifiant = request.query_params.get("fournisseur")

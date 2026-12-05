@@ -27,7 +27,9 @@ function Contacts({ identite, langue }: { identite: IdentiteDocument; langue: La
 
 /** En-tête commun des reçus, devis, bons de livraison et factures : image personnalisée si elle est définie dans les
  * paramètres ; sinon le logo au milieu, le nom et les coordonnées en français à gauche, en arabe à droite. */
-export function EnTeteDocument({ identite }: { identite: IdentiteDocument }) {
+export function EnTeteDocument({ identite, depot }: { identite: IdentiteDocument; depot?: string | null }) {
+  // Nom du dépôt du document, seulement si le paramètre « Afficher le dépôt » est actif.
+  const nomDepot = identite.afficher_depot && depot ? depot : ''
   if (identite.entete_image) {
     return (
       <div className="recu-entete-personnalise">
@@ -49,11 +51,15 @@ export function EnTeteDocument({ identite }: { identite: IdentiteDocument }) {
     <div className="recu-entete" dir="ltr">
       <div className="recu-entete-bloc recu-entete-bloc--fr" dir="ltr" lang="fr">
         <h1 className="recu-pharmacie-nom">{identite.nom}</h1>
+        {identite.sous_titre && <p className="recu-sous-titre">{identite.sous_titre}</p>}
+        {nomDepot && <p className="recu-depot"><bdi>{nomDepot}</bdi></p>}
         <Contacts identite={identite} langue="fr" />
       </div>
       <div className="recu-entete-centre">{logo}</div>
       <div className="recu-entete-bloc recu-entete-bloc--ar" dir="rtl" lang="ar">
         {identite.nom_ar && <p className="recu-pharmacie-nom-ar">{identite.nom_ar}</p>}
+        {identite.sous_titre_ar && <p className="recu-sous-titre recu-sous-titre--ar">{identite.sous_titre_ar}</p>}
+        {nomDepot && <p className="recu-depot"><bdi>{nomDepot}</bdi></p>}
         <Contacts identite={identite} langue="ar" />
       </div>
     </div>

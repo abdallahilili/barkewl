@@ -1,5 +1,5 @@
 import {
-  Archive, ArrowLeftRight, BarChart3, Boxes, Building2, ClipboardCheck, ClipboardList, FileText, History, LayoutDashboard, Library, Undo2, Banknote,
+  Archive, HandCoins, Shield, ArrowLeftRight, BarChart3, Boxes, Building2, ClipboardCheck, ClipboardList, FileText, History, LayoutDashboard, Library, Undo2, Banknote,
   LucideIcon, Package, Pill, Receipt, Settings, ShoppingCart, Truck, Users, UserCog, Wallet, PackagePlus, PackageMinus, Layers, Database, BookOpen,
 } from 'lucide-react'
 
@@ -18,6 +18,15 @@ export const menu: GroupeMenu[] = [
       { libelle: t('Reçus'), chemin: '/recus', module: 'ventes', icone: Receipt },
       { libelle: t('Retours clients'), chemin: '/retours', module: 'ventes', icone: Undo2 },
       { libelle: t('Clients'), chemin: '/clients', module: 'ventes', icone: Users },
+    ],
+  },
+  {
+    titre: t('Caisse'),
+    icone: Wallet,
+    elements: [
+      { libelle: t('Session actuelle'), chemin: '/caisse', module: 'caisse', icone: Wallet },
+      { libelle: t('Historique des sessions'), chemin: '/caisse/historique', module: 'caisse', icone: Archive },
+      { libelle: t('Versements'), chemin: '/caisse/versements', module: 'versements', icone: HandCoins },
     ],
   },
   {
@@ -57,14 +66,6 @@ export const menu: GroupeMenu[] = [
     ],
   },
   {
-    titre: t('Caisse'),
-    icone: Wallet,
-    elements: [
-      { libelle: t('Session actuelle'), chemin: '/caisse', module: 'caisse', icone: Wallet },
-      { libelle: t('Historique des sessions'), chemin: '/caisse/historique', module: 'caisse', icone: Archive },
-    ],
-  },
-  {
     titre: t('Gestion'),
     icone: BarChart3,
     elements: [
@@ -77,6 +78,7 @@ export const menu: GroupeMenu[] = [
     icone: Settings,
     elements: [
       { libelle: t('Utilisateurs'), chemin: '/administration/utilisateurs', module: 'administration', icone: UserCog },
+      { libelle: t('Rôles et permissions'), chemin: '/administration/roles', module: 'administration', icone: Shield },
       { libelle: t('Référentiels'), chemin: '/referentiels', module: 'administration', icone: Library },
       { libelle: t('Paramètres'), chemin: '/administration/parametres', module: 'administration', icone: Settings },
       { libelle: t('Données'), chemin: '/administration/donnees', module: 'administration', icone: Database },

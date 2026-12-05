@@ -6,8 +6,8 @@ import { formaterDate, formaterDateExport, formaterMontant } from '../../utilita
 
 import { t } from '../../i18n'
 export default function Lots() {
-  const { utilisateur } = useAuth()
-  const voirPrixAchat = utilisateur?.role !== 'CAISSIER'
+  const { droit } = useAuth()
+  const voirPrixAchat = droit('prix_achat')
   return (
     <PageCrud<Lot>
       titre={t('Lots')} description={t('Les lots sont créés à la réception d\'un achat ou d\'une entrée de stock. Ici, vous corrigez leurs dates et prix.')}

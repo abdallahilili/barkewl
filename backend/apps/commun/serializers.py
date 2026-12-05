@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .constantes import ROLES_SANS_PRIX_ACHAT
+from .droits import a_droit
 
 
 class MasquerPrixAchatMixin:
@@ -11,7 +11,7 @@ class MasquerPrixAchatMixin:
     def to_representation(self, instance):
         donnees = super().to_representation(instance)
         requete = self.context.get("request")
-        if requete and getattr(requete.user, "role", None) in ROLES_SANS_PRIX_ACHAT:
+        if requete and not a_droit(requete, "prix_achat"):
             for champ in self.champs_prix_achat:
                 donnees.pop(champ, None)
         return donnees

@@ -48,7 +48,7 @@ export function DocumentVenteImpression({ document, type, onFermer }: {
           `}</style>
           <div className="recu-conteneur">
             <div className="recu-cadre recu-cadre--pleine-page">
-              <EnTeteDocument identite={document.pharmacie} />
+              <EnTeteDocument identite={document.pharmacie} depot={document.depot_nom} />
 
               <div className="recu-info-grille">
                 <div className="recu-info-col">

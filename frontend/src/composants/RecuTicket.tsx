@@ -46,6 +46,9 @@ export function RecuTicket({ recu, format, langue }: { recu: Recu; format: Exclu
           {identite.logo && <img src={identite.logo} alt="" className="ticket-logo" />}
           <p className="ticket-nom">{identite.nom}</p>
           {identite.nom_ar && langue !== 'fr' && <p className="ticket-nom" dir="rtl" lang="ar">{identite.nom_ar}</p>}
+          {identite.sous_titre && langue !== 'ar' && <p>{identite.sous_titre}</p>}
+          {identite.sous_titre_ar && langue !== 'fr' && <p dir="rtl" lang="ar">{identite.sous_titre_ar}</p>}
+          {identite.afficher_depot && recu.depot && <p><bdi>{recu.depot}</bdi></p>}
           {identite.adresse && <p><bdi>{identite.adresse}</bdi></p>}
           {telephones.length > 0 && <p><L texte="Tél" /> <bdi dir="ltr">{telephones.join(' / ')}</bdi></p>}
           {identite.nif && <p><L texte="NIF" /> <bdi dir="ltr">{identite.nif}</bdi></p>}

@@ -8,8 +8,8 @@ from .serializers import DepotSerializer
 class DepotViewSet(ViewSetGestion):
     queryset = Depot.objects.all()
     serializer_class = DepotSerializer
-    roles_lecture = TOUS_LES_ROLES
-    roles_ecriture = ()
+    module = "administration"
+    lecture_libre = True
     search_fields = ["nom", "description"]
     ordering_fields = ["nom", "date_creation"]
 

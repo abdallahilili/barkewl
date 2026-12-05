@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react'
+import { Printer, Trash2 } from 'lucide-react'
 import { FormEvent, useState } from 'react'
 import { Badge, tonStatut } from '../../composants/Badge'
 import { Champ } from '../../composants/Champ'
@@ -7,6 +7,7 @@ import { EnTetePage, MessageErreur } from '../../composants/EnTetePage'
 import { Modale } from '../../composants/Modale'
 import { useNotifier } from '../../composants/Notifications'
 import { SelectionLotStock } from '../../composants/SelectionLotStock'
+import { TransfertImpression } from '../../composants/TransfertImpression'
 import { TableauDonnees } from '../../composants/TableauDonnees'
 import { useListe, useOptions } from '../../hooks/useListe'
 import { api } from '../../services/api'
@@ -84,6 +85,7 @@ export default function Transferts() {
   const liste = useListe<Transfert>('/transferts/', { filtres: { statut }, triInitial: '-date_transfert' })
   const [modale, setModale] = useState(false)
   const [detail, setDetail] = useState<Transfert | null>(null)
+  const [impression, setImpression] = useState<Transfert | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
 
   const agir = async (action: 'valider' | 'annuler') => {
@@ -93,9 +95,11 @@ export default function Transferts() {
       : { titre: t('Annuler le transfert'), message: detail.statut === 'VALIDE' ? t('Le stock sera remis dans le dépôt source (mouvements inverses tracés). Continuer ?') : t('Ce brouillon sera annulé. Continuer ?'), libelle: t('Annuler le transfert'), danger: true })
     if (!ok) return
     try {
-      await api.post(`/transferts/${detail.id}/${action}/`)
+      const { data } = await api.post<Transfert>(`/transferts/${detail.id}/${action}/`)
       notifier.succes(action === 'valider' ? t('Transfert validé : le stock a été déplacé.') : t('Transfert annulé.'))
       setDetail(null); liste.recharger()
+      // Après la validation, le bordereau s'ouvre aussitôt pour être imprimé.
+      if (action === 'valider') setImpression(data)
     } catch (e) { setErreur(extraireErreur(e)) }
   }
 
@@ -114,6 +118,7 @@ export default function Transferts() {
           { cle: 'lignes', titre: 'Lots', alignement: 'droite', rendu: (t) => t.lignes.length, exportRendu: (t) => t.lignes.length },
           { cle: 'utilisateur_nom', titre: 'Utilisateur' },
           { cle: 'statut', titre: 'État', rendu: (t) => <Badge ton={tonStatut(t.statut)}>{libelleStatut(t.statut)}</Badge> },
+          { cle: 'actions', titre: '', alignement: 'droite', rendu: (tr) => <button className="btn-discret btn-petit" onClick={(e) => { e.stopPropagation(); setImpression(tr) }}><Printer size={14} /> {' '}{t('Imprimer')}</button> },
         ]}
         lignes={liste.lignes} chargement={liste.chargement} erreur={liste.erreur} total={liste.total} page={liste.page}
         nombrePages={liste.nombrePages} onPage={liste.setPage} tri={liste.tri} onTri={liste.setTri} cleLigne={(t) => t.id}
@@ -124,9 +129,11 @@ export default function Transferts() {
           executer: async (lignes) => { const r = await annulerEnMasse<Transfert>('/transferts/', (tr) => tr.reference)(lignes); liste.recharger(); return r },
         }]} />
       <FormulaireTransfert ouvert={modale} onFermer={() => setModale(false)} apres={liste.recharger} />
+      <TransfertImpression transfert={impression} onFermer={() => setImpression(null)} />
       <Modale ouverte={!!detail} titre={detail ? t('Transfert {reference}', { reference: detail.reference }) : ''} onFermer={() => setDetail(null)} largeur="grande"
         pied={<>
           <button className="btn-secondaire" onClick={() => setDetail(null)}>{t('Fermer')}</button>
+          {detail && <button className="btn-secondaire" onClick={() => setImpression(detail)}><Printer size={16} /> {' '}{t('Imprimer')}</button>}
           {detail && detail.statut !== 'ANNULE' && <button className="btn-secondaire" onClick={() => agir('annuler')}>{t('Annuler le transfert')}</button>}
           {detail?.statut === 'BROUILLON' && <button className="btn-primaire" onClick={() => agir('valider')}>{t('Valider le transfert')}</button>}
         </>}>

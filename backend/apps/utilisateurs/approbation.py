@@ -4,7 +4,7 @@ sur l'écran du vendeur, sans que celui-ci ne se déconnecte. L'approbateur est 
 """
 from django.core.cache import cache
 
-from apps.commun.constantes import ROLES_APPROBATEURS
+from apps.commun.droits import codes_avec_droit
 from apps.commun.exceptions import ErreurMetier
 
 from .models import Utilisateur
@@ -19,7 +19,7 @@ def verifier_approbation(identifiant, code_pin):
     cle = f"pin-echecs:{identifiant.lower()}"
     if cache.get(cle, 0) >= ESSAIS_MAX:
         raise ErreurMetier("Trop d'essais de code PIN : réessayez dans 10 minutes.")
-    approbateur = Utilisateur.objects.filter(identifiant=identifiant, actif=True, role__in=ROLES_APPROBATEURS).first()
+    approbateur = Utilisateur.objects.filter(identifiant=identifiant, actif=True, role__in=codes_avec_droit("approbation")).first()
     if approbateur is None or not approbateur.verifier_code_pin(str(code_pin or "")):
         cache.set(cle, cache.get(cle, 0) + 1, BLOCAGE_SECONDES)
         raise ErreurMetier("Approbation refusée : identifiant ou code PIN incorrect "

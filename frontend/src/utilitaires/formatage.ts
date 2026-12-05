@@ -14,6 +14,10 @@ export const libelleDeviseBilingue = (code: string) => (NOMS_DEVISES_AR[code] ? 
 let rayonnagesActifs = false
 export const definirGestionRayonnages = (active: boolean) => { rayonnagesActifs = active }
 export const gestionRayonnagesActive = () => rayonnagesActifs
+// Entrées / sorties manuelles de caisse : actives par défaut, désactivables dans les paramètres.
+let entreeSortieManuelle = true
+export const definirEntreeSortieManuelle = (active: boolean) => { entreeSortieManuelle = active }
+export const entreeSortieManuelleActive = () => entreeSortieManuelle
 
 let nomPharmacie = 'PHARMACIE'
 export const definirNomPharmacie = (valeur: string) => { nomPharmacie = valeur || 'PHARMACIE' }
@@ -82,8 +86,11 @@ export const ilYaJours = (jours: number) => {
 export const premierJourMois = () => { const d = new Date(); d.setDate(1); return d.toISOString().slice(0, 10) }
 export const premierJourAnnee = () => { const d = new Date(); d.setMonth(0, 1); return d.toISOString().slice(0, 10) }
 
-export const libelleRole = (role: string) =>
-  t(({ ADMIN: 'Propriétaire', PHARMACIEN: 'Pharmacien', CAISSIER: 'Vendeur', MAGASINIER: 'Magasinier' } as Record<string, string>)[role] ?? role)
+/** Nom d'un rôle : les quatre rôles d'origine sont traduits ; un rôle créé par le propriétaire garde son nom (`nom`). */
+export const libelleRole = (role: string, nom?: string) => {
+  const origine = ({ ADMIN: 'Propriétaire', PHARMACIEN: 'Pharmacien', CAISSIER: 'Vendeur', MAGASINIER: 'Magasinier' } as Record<string, string>)[role]
+  return origine ? t(origine) : (nom ?? role)
+}
 
 export const libelleStatut = (statut: string) =>
   ({

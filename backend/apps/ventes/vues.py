@@ -5,7 +5,7 @@ from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from apps.commun.constantes import ADMIN, CAISSIER, ROLES_APPROBATEURS
+from apps.commun.droits import a_droit
 from apps.commun.exceptions import ErreurMetier
 from apps.commun.utilitaires import lire_date
 from apps.commun.vues_base import ViewSetGestion
@@ -24,7 +24,7 @@ from .serializers import (
 def exiger_approbation(utilisateur, donnees, phrase):
     """Propriétaire et pharmacien : pas d'approbation. Vendeur : l'approbation sur place (identifiant + PIN du
     propriétaire ou du pharmacien) est obligatoire ; renvoie l'approbateur (None si l'utilisateur en est un)."""
-    if utilisateur.role in ROLES_APPROBATEURS:
+    if a_droit(utilisateur, "approbation"):
         return None
     offres.exiger_fonction("approbation")      # offre Essentiel : seul le propriétaire peut le faire
     if not donnees.get("approbateur_identifiant") or not donnees.get("approbateur_pin"):
@@ -35,8 +35,7 @@ def exiger_approbation(utilisateur, donnees, phrase):
 class ClientViewSet(ViewSetGestion):
     queryset = Client.objects.all()
     serializer_class = ClientSerializer
-    roles_lecture = (CAISSIER,)
-    roles_ecriture = (CAISSIER,)
+    module = "ventes"
     search_fields = ["nom", "telephone"]
     ordering_fields = ["nom", "date_creation"]
 
@@ -49,9 +48,7 @@ class ClientViewSet(ViewSetGestion):
 
 
 class VenteViewSet(viewsets.ReadOnlyModelViewSet):
-    roles_lecture = (CAISSIER,)
-    roles_ecriture = (CAISSIER,)
-    roles_par_action = {"apercu": (CAISSIER,), "annuler": (CAISSIER,)}
+    module = "ventes"
     search_fields = ["reference", "client__nom", "client__telephone"]
     ordering_fields = ["date_vente", "reference", "total", "statut"]
     ordering = ["-date_vente", "-id"]
@@ -64,7 +61,7 @@ class VenteViewSet(viewsets.ReadOnlyModelViewSet):
             Vente.objects.select_related("client", "caissier", "depot", "annule_par")
             .prefetch_related("paiements__mode_paiement", "lignes__medicament", "lignes__lot", "lignes__retours")
         )
-        if self.request.user.role == CAISSIER:
+        if not a_droit(self.request, "voir_tout"):
             qs = qs.filter(caissier=self.request.user)
         p = self.request.query_params
         for parametre, champ in (("caissier", "caissier_id"), ("session", "session_id"), ("statut", "statut"),
@@ -148,8 +145,7 @@ class VenteViewSet(viewsets.ReadOnlyModelViewSet):
 class RecuViewSet(viewsets.ReadOnlyModelViewSet):
     """Reçus clients : la liste résume les ventes, le détail fournit le reçu prêt à imprimer."""
 
-    roles_lecture = (CAISSIER,)
-    roles_ecriture = ()
+    module = "ventes"
     search_fields = ["reference", "client__nom"]
     ordering = ["-date_vente", "-id"]
 
@@ -158,7 +154,7 @@ class RecuViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         qs = Vente.objects.select_related("client", "caissier", "depot").prefetch_related("paiements__mode_paiement")
-        if self.request.user.role == CAISSIER:
+        if not a_droit(self.request, "voir_tout"):
             qs = qs.filter(caissier=self.request.user)
         return qs
 
@@ -169,8 +165,7 @@ class RecuViewSet(viewsets.ReadOnlyModelViewSet):
 class RetourVenteViewSet(viewsets.ReadOnlyModelViewSet):
     """Retours clients : liste, détail et création d'un retour partiel (jamais de modification ni de suppression)."""
 
-    roles_lecture = (CAISSIER,)
-    roles_ecriture = (CAISSIER,)
+    module = "ventes"
     search_fields = ["reference", "vente__reference", "vente__client__nom", "motif"]
     ordering_fields = ["date_retour", "reference", "total"]
     ordering = ["-date_retour", "-id"]
@@ -181,7 +176,7 @@ class RetourVenteViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         qs = (RetourVente.objects.select_related("vente__client", "utilisateur", "approuve_par", "mode_paiement")
               .prefetch_related("lignes__ligne_vente__medicament", "lignes__ligne_vente__lot"))
-        if self.request.user.role == CAISSIER:
+        if not a_droit(self.request, "voir_tout"):
             qs = qs.filter(Q(vente__caissier=self.request.user) | Q(utilisateur=self.request.user))
         p = self.request.query_params
         if p.get("vente"):
@@ -205,7 +200,7 @@ class RetourVenteViewSet(viewsets.ReadOnlyModelViewSet):
         d = serializer.validated_data
         vente = d["vente"]
         # Un vendeur ne peut retourner que ses propres ventes (comme il ne voit que celles-là).
-        if request.user.role == CAISSIER and vente.caissier_id != request.user.pk:
+        if not a_droit(request, "voir_tout") and vente.caissier_id != request.user.pk:
             raise ErreurMetier("Vous ne pouvez retourner que les ventes que vous avez faites.")
         approbateur = exiger_approbation(request.user, d, "Le retour doit être approuvé")
         retour = services.retourner_articles(

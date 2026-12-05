@@ -13,8 +13,7 @@ class FournisseurViewSet(ViewSetGestion):
     """Fournisseurs et achats : administrateur uniquement."""
 
     serializer_class = FournisseurSerializer
-    roles_lecture = ()
-    roles_ecriture = ()
+    module = "achats"
     search_fields = ["nom", "telephone", "email", "identifiant_fiscal"]
     ordering_fields = ["nom", "date_creation", "solde"]
     ordering = ["nom"]
@@ -44,8 +43,7 @@ class FournisseurViewSet(ViewSetGestion):
 class PaiementFournisseurViewSet(ViewSetLecture):
     queryset = PaiementFournisseur.objects.select_related("fournisseur", "achat", "mode_paiement", "utilisateur")
     serializer_class = PaiementFournisseurSerializer
-    roles_lecture = ()
-    roles_ecriture = ()
+    module = "achats"
     search_fields = ["fournisseur__nom", "achat__reference", "reference"]
     ordering = ["-date_paiement", "-id"]
 

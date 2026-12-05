@@ -101,3 +101,39 @@ class MouvementCaisse(ModeleImmuable):
     class Meta:
         db_table = "mouvements_caisse"
         ordering = ["-date_mouvement", "-id"]
+
+
+class StatutVersement(models.TextChoices):
+    VALIDE = "VALIDE", "Validé"
+    ANNULE = "ANNULE", "Annulé"
+
+
+class Versement(models.Model):
+    """
+    Remise des espèces d'une session clôturée par le caissier au comptable / propriétaire.
+    Montant attendu = espèces comptées à la clôture − fond de caisse (le fond reste dans le tiroir).
+    Jamais supprimé : une erreur s'annule (avec motif), la session redevient « à verser ».
+    """
+
+    reference = models.CharField(max_length=30, unique=True)
+    session = models.ForeignKey(SessionCaisse, on_delete=models.PROTECT, related_name="versements")
+    montant_attendu = models.DecimalField(max_digits=14, decimal_places=2)
+    montant_verse = models.DecimalField(max_digits=14, decimal_places=2)
+    ecart = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    date_versement = models.DateTimeField(default=timezone.now, db_index=True)
+    recu_par = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    note = models.CharField(max_length=255, blank=True)
+    statut = models.CharField(max_length=10, choices=StatutVersement.choices, default=StatutVersement.VALIDE, db_index=True)
+    date_annulation = models.DateTimeField(null=True, blank=True)
+    annule_par = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    motif_annulation = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        db_table = "versements"
+        ordering = ["-date_versement", "-id"]
+
+    def delete(self, *args, **kwargs):
+        raise ErreurMetier("Un versement ne peut pas être supprimé : annulez-le en indiquant un motif.")
+
+    def __str__(self):
+        return self.reference

@@ -5,6 +5,7 @@ from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.commun.parametres import exiger_parametre_actif
 from apps.commun.utilitaires import lire_date
 
 from . import services
@@ -16,8 +17,12 @@ class DepenseViewSet(viewsets.ReadOnlyModelViewSet):
     """Dépenses (loyer, électricité, salaires…) : propriétaire uniquement. Jamais supprimées, seulement annulées."""
 
     serializer_class = DepenseSerializer
-    roles_lecture = ()
-    roles_ecriture = ()
+    module = "depenses"
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        exiger_parametre_actif("depenses_active", "La gestion des dépenses est désactivée dans les paramètres.")
+
     search_fields = ["reference", "libelle", "note"]
     ordering_fields = ["date_depense", "reference", "montant", "categorie", "statut"]
     ordering = ["-date_depense", "-id"]

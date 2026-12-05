@@ -1,5 +1,7 @@
+import { Printer } from 'lucide-react'
 import { FormEvent, useCallback, useEffect, useState } from 'react'
 import { Badge } from '../../composants/Badge'
+import { SessionImpression } from '../../composants/SessionImpression'
 import { Champ } from '../../composants/Champ'
 import { Chargement, EnTetePage, MessageErreur } from '../../composants/EnTetePage'
 import { Modale } from '../../composants/Modale'
@@ -8,7 +10,8 @@ import { useOptions } from '../../hooks/useListe'
 import { api } from '../../services/api'
 import type { Caisse, MouvementCaisse, SessionCaisse } from '../../types'
 import { extraireErreur } from '../../utilitaires/erreurs'
-import { formaterDateHeure, formaterMontant, libelleTypeMouvement } from '../../utilitaires/formatage'
+import { entreeSortieManuelleActive, formaterDateHeure, formaterMontant, libelleTypeMouvement } from '../../utilitaires/formatage'
+import { EVENEMENT_SESSION } from '../../composants/BarreSession'
 import { ResumeSession } from '../../fonctionnalites/ResumeSession'
 
 import { t, traduireServeur } from '../../i18n'
@@ -26,6 +29,7 @@ function OuvertureSession({ surOuverte }: { surOuverte: () => void }) {
     try {
       await api.post('/sessions-caisse/', { caisse: Number(caisse), montant_initial: Number(montant || 0) })
       notifier.succes(t('Session de caisse ouverte.'))
+      window.dispatchEvent(new Event(EVENEMENT_SESSION))
       surOuverte()
     } catch (err) { setErreur(extraireErreur(err)) }
     finally { setEnvoi(false) }
@@ -64,6 +68,7 @@ export default function SessionActuelle() {
   const [cloture, setCloture] = useState({ montant_reel: '', note: '' })
   const [erreurModale, setErreurModale] = useState<string | null>(null)
   const [terminee, setTerminee] = useState<SessionCaisse | null>(null)
+  const [impression, setImpression] = useState<SessionCaisse | null>(null)
 
   const charger = useCallback(async () => {
     try {
@@ -88,6 +93,7 @@ export default function SessionActuelle() {
       await api.post(`/sessions-caisse/${session.id}/mouvements/`, { ...manuel, montant: Number(manuel.montant) })
       notifier.succes(t('Mouvement enregistré.'))
       setModaleManuelle(false); setManuel({ type_mouvement: 'ENTREE_MANUELLE', montant: '', motif: '' })
+      window.dispatchEvent(new Event(EVENEMENT_SESSION))
       charger()
     } catch (err) { setErreurModale(extraireErreur(err)) }
   }
@@ -99,6 +105,7 @@ export default function SessionActuelle() {
     try {
       const { data } = await api.post<SessionCaisse>(`/sessions-caisse/${session.id}/fermer/`, { montant_reel: Number(cloture.montant_reel), note: cloture.note })
       setModaleCloture(false); setTerminee(data); setSession(null)
+      window.dispatchEvent(new Event(EVENEMENT_SESSION))
       notifier.succes(t('Session clôturée.'))
     } catch (err) { setErreurModale(extraireErreur(err)) }
   }
@@ -110,7 +117,8 @@ export default function SessionActuelle() {
     <div>
       <EnTetePage titre={t('Session de caisse')} description={session ? t('{caisse} — ouverte le {date}', { caisse: session.caisse_nom, date: formaterDateHeure(session.date_ouverture) }) : undefined}
         actions={session && <>
-          <button className="btn-secondaire" onClick={() => { setErreurModale(null); setModaleManuelle(true) }}>{t('Entrée / sortie manuelle')}</button>
+          <button className="btn-secondaire" onClick={() => setImpression(session)}><Printer size={16} /> {' '}{t('Imprimer')}</button>
+          {entreeSortieManuelleActive() && <button className="btn-secondaire" onClick={() => { setErreurModale(null); setModaleManuelle(true) }}>{t('Entrée / sortie manuelle')}</button>}
           <button className="btn-primaire" onClick={() => { setErreurModale(null); setCloture({ montant_reel: '', note: '' }); setModaleCloture(true) }}>{t('Clôturer la session')}</button>
         </>} />
       <MessageErreur message={erreur} />
@@ -119,7 +127,10 @@ export default function SessionActuelle() {
         <div className="carte mb-5 p-5">
           <h2 className="mb-3 text-base font-semibold">{t('Session clôturée')}</h2>
           <ResumeSession session={terminee} />
-          <button className="btn-secondaire mt-4" onClick={() => setTerminee(null)}>{t('Fermer ce récapitulatif')}</button>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button className="btn-primaire" onClick={() => setImpression(terminee)}><Printer size={16} /> {' '}{t('Imprimer la session')}</button>
+            <button className="btn-secondaire" onClick={() => setTerminee(null)}>{t('Fermer ce récapitulatif')}</button>
+          </div>
         </div>
       )}
 
@@ -154,6 +165,8 @@ export default function SessionActuelle() {
           </div>
         </>
       )}
+
+      <SessionImpression session={impression} onFermer={() => setImpression(null)} />
 
       <Modale ouverte={modaleManuelle} titre={t('Entrée / sortie manuelle d\'espèces')} onFermer={() => setModaleManuelle(false)} largeur="petite"
         pied={<><button className="btn-secondaire" onClick={() => setModaleManuelle(false)}>{t('Annuler')}</button><button className="btn-primaire" type="submit" form="formulaire-manuel">{t('Enregistrer')}</button></>}>

@@ -15,8 +15,7 @@ from .serializers import (
 class AchatViewSet(viewsets.ModelViewSet):
     """Achats (factures fournisseurs) : administrateur uniquement."""
 
-    roles_lecture = ()
-    roles_ecriture = ()
+    module = "achats"
     http_method_names = ["get", "post", "put", "patch", "head", "options"]
     search_fields = ["reference", "reference_facture", "fournisseur__nom"]
     ordering_fields = ["date_achat", "reference", "total", "statut", "fournisseur__nom"]
@@ -78,8 +77,7 @@ class BonCommandeViewSet(viewsets.ModelViewSet):
     """Bons de commande fournisseurs : administrateur uniquement, comme les achats.
     Brouillon (modifiable) -> Envoyé -> Reçu, ou Annulé ; aucun effet sur le stock."""
 
-    roles_lecture = ()
-    roles_ecriture = ()
+    module = "achats"
     http_method_names = ["get", "post", "put", "patch", "head", "options"]
     search_fields = ["reference", "fournisseur__nom", "note"]
     ordering_fields = ["date_commande", "reference", "total", "statut", "fournisseur__nom"]

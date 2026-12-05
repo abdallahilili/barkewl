@@ -70,7 +70,7 @@ export function BonCommandeImpression({ bon, onFermer }: { bon: BonCommande | nu
             `}</style>
             <div className="recu-conteneur">
               <div className="recu-cadre recu-cadre--pleine-page">
-                <EnTeteDocument identite={bon.pharmacie} />
+                <EnTeteDocument identite={bon.pharmacie} depot={bon.depot_nom} />
 
                 <h2 className="my-3 text-center text-lg font-bold"><L texte="Bon de commande" /> <bdi>{bon.reference}</bdi></h2>
 

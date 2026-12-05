@@ -1,4 +1,23 @@
-export type Role = 'ADMIN' | 'PHARMACIEN' | 'CAISSIER' | 'MAGASINIER'
+/** Code d'un rôle : ADMIN, PHARMACIEN, CAISSIER, MAGASINIER ou le code d'un rôle créé par le propriétaire. */
+export type Role = string
+
+/** Permissions d'un rôle : « voir » / « gerer » par module, et `true` pour les droits particuliers. */
+export type PermissionsRole = Record<string, 'voir' | 'gerer' | boolean>
+
+export interface RoleDefinition {
+  id: number
+  code: string
+  nom: string
+  description: string
+  permissions: PermissionsRole
+  systeme: boolean
+  nombre_utilisateurs: number
+}
+
+export interface CatalogueRoles {
+  modules: { code: string; libelle: string }[]
+  droits: { code: string; libelle: string }[]
+}
 
 export interface Utilisateur {
   id: number
@@ -9,8 +28,10 @@ export interface Utilisateur {
   email: string
   telephone: string
   role: Role
+  role_nom?: string
   actif: boolean
   modules: string[]
+  permissions?: PermissionsRole
   pin_defini?: boolean
 }
 
@@ -311,6 +332,9 @@ export interface ResumeSession {
   remboursements_especes: number
   nombre_retours: number
   total_retours: number
+  /** Reçus annulés de la session (leur remboursement est déjà dans les modes de paiement). */
+  nombre_annulations?: number
+  total_annulations?: number
   entrees_manuelles: number
   sorties_manuelles: number
   montant_attendu: number
@@ -421,6 +445,11 @@ export interface IdentiteDocument {
   nom: string
   /** Nom arabe de la pharmacie (imprimé sous le nom principal) ; vide = rien d'affiché. */
   nom_ar?: string
+  /** Sous-titre sous le nom (ex. « Service de pharmacie »), en français et en arabe. */
+  sous_titre?: string
+  sous_titre_ar?: string
+  /** Afficher le nom du dépôt du document sous le nom de la pharmacie. */
+  afficher_depot?: boolean
   adresse: string
   telephone: string
   telephone_2?: string
@@ -496,3 +525,42 @@ export interface OptionConditionnement {
 }
 
 export interface Parametre { cle: string; valeur: string; description: string }
+
+/** Remise des espèces d'une session clôturée (caissier → comptable / propriétaire). */
+export interface Versement {
+  id: number
+  reference: string
+  session: number
+  caissier_nom: string
+  caisse_nom: string
+  session_ouverture: string
+  session_fermeture: string | null
+  montant_attendu: number
+  montant_verse: number
+  ecart: number
+  date_versement: string
+  recu_par_nom: string
+  note: string
+  statut: 'VALIDE' | 'ANNULE'
+  date_annulation: string | null
+  annule_par_nom: string | null
+  motif_annulation: string
+}
+
+/** Session clôturée dont les espèces n'ont pas encore été versées. */
+export interface SessionAVerser {
+  session: number
+  caissier_nom: string
+  caisse_nom: string
+  date_ouverture: string
+  date_fermeture: string | null
+  montant_initial: number
+  montant_reel: number
+  montant_a_verser: number
+}
+
+/** Données d'un état de session à imprimer. */
+export interface ImpressionSession {
+  pharmacie: IdentiteDocument
+  mouvements: MouvementCaisse[]
+}

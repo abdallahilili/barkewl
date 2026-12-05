@@ -1,4 +1,5 @@
-import { Building2, FileText, KeyRound, Pill, Trash2, Upload } from 'lucide-react'
+import { Building2, FileText, KeyRound, Pill, ToggleRight, Trash2, Upload } from 'lucide-react'
+import { useAuth } from '../../hooks/useAuth'
 import { Licence } from '../../fonctionnalites/Licence'
 import { useLocation } from 'react-router-dom'
 import { ChangeEvent, FormEvent, ReactNode, useEffect, useRef, useState } from 'react'
@@ -8,30 +9,32 @@ import { useNotifier } from '../../composants/Notifications'
 import { api } from '../../services/api'
 import type { Parametre } from '../../types'
 import { extraireErreur } from '../../utilitaires/erreurs'
-import { definirCopyrightDocuments, definirDevise, definirGestionRayonnages, definirLogoPharmacie, definirNomPharmacie } from '../../utilitaires/formatage'
+import { definirCopyrightDocuments, definirDevise, definirEntreeSortieManuelle, definirGestionRayonnages, definirLogoPharmacie, definirNomPharmacie } from '../../utilitaires/formatage'
 import { lireEntete, lireLogo } from '../../utilitaires/images'
 
 import { t } from '../../i18n'
-type Section = 'pharmacie' | 'documents' | 'medicaments'
+type Section = 'pharmacie' | 'documents' | 'medicaments' | 'fonctions'
 type Onglet = Section | 'licence'
 type Valeurs = Record<string, string>
 
 // Paramètres enregistrés par chaque section (chaque onglet n'envoie que les siens).
 const CLES_SECTION: Record<Section, string[]> = {
   pharmacie: [
-    'logo_pharmacie', 'entete_image', 'nom_pharmacie', 'nom_pharmacie_ar', 'adresse_pharmacie', 'telephone_pharmacie', 'telephone_pharmacie_2',
+    'logo_pharmacie', 'entete_image', 'nom_pharmacie', 'nom_pharmacie_ar', 'sous_titre_pharmacie', 'sous_titre_pharmacie_ar', 'adresse_pharmacie', 'telephone_pharmacie', 'telephone_pharmacie_2',
     'telephone_pharmacie_3', 'whatsapp_pharmacie', 'whatsapp_pharmacie_2', 'email_pharmacie', 'nif_pharmacie',
   ],
   documents: [
-    'devise', 'recu_format', 'recu_langue', 'afficher_logo_documents', 'afficher_adresse_documents', 'afficher_copyright_documents', 'bl_afficher_prix', 'message_recu', 'message_devis', 'message_bl', 'message_facture',
+    'devise', 'recu_format', 'recu_langue', 'afficher_logo_documents', 'afficher_adresse_documents', 'afficher_contacts_documents', 'afficher_depot_documents', 'afficher_copyright_documents', 'bl_afficher_prix', 'message_recu', 'message_devis', 'message_bl', 'message_facture',
   ],
   medicaments: ['jours_alerte_peremption', 'stock_negatif_autorise', 'gestion_rayonnages_active'],
+  fonctions: ['entree_sortie_manuelle_active', 'facturation_active', 'depenses_active'],
 }
 
 /** Applique aux valeurs globales de l'interface (devise, nom, logo…) les paramètres enregistrés. */
 function appliquerGlobaux(valeurs: Valeurs) {
   definirDevise(valeurs.devise)
   definirGestionRayonnages(valeurs.gestion_rayonnages_active === '1')
+  definirEntreeSortieManuelle(valeurs.entree_sortie_manuelle_active !== '0')
   definirNomPharmacie(valeurs.nom_pharmacie)
   definirLogoPharmacie(valeurs.logo_pharmacie)
   definirCopyrightDocuments(valeurs.afficher_copyright_documents)
@@ -58,6 +61,7 @@ function CaseACocher({ libelle, aide, valeur, onChange }: { libelle: string; aid
 
 function ParametresSection({ section }: { section: Section }) {
   const notifier = useNotifier()
+  const { rafraichir } = useAuth()
   const [valeurs, setValeurs] = useState<Valeurs | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [envoi, setEnvoi] = useState(false)
@@ -90,6 +94,7 @@ function ParametresSection({ section }: { section: Section }) {
       const enregistres = Object.fromEntries(data.map((p) => [p.cle, p.valeur]))
       setValeurs(enregistres)
       appliquerGlobaux(enregistres)
+      if (section === 'fonctions') await rafraichir()   // le menu (Facturation, Dépenses) suit tout de suite
       notifier.succes(t('Paramètres enregistrés.'))
     } catch (err) { setErreur(extraireErreur(err)) }
     finally { setEnvoi(false) }
@@ -145,6 +150,10 @@ function ParametresSection({ section }: { section: Section }) {
             <Champ libelle={t('Nom arabe de la pharmacie')} aide={t('Imprimé sous le nom de la pharmacie sur les reçus, devis, bons de livraison et factures.')} pleine>
               <input className="champ" type="text" dir="rtl" lang="ar" value={v('nom_pharmacie_ar')} onChange={(e) => maj('nom_pharmacie_ar', e.target.value)} />
             </Champ>
+            <Champ libelle={t('Nom du service (sous-titre)')} aide={t('Imprimé sous le nom de la pharmacie, ex. « Service de pharmacie ». Laissez vide pour ne rien afficher.')}>{texte('sous_titre_pharmacie')}</Champ>
+            <Champ libelle={t('Nom du service en arabe')} aide={t('Imprimé sous le nom arabe de la pharmacie.')}>
+              <input className="champ" type="text" dir="rtl" lang="ar" value={v('sous_titre_pharmacie_ar')} onChange={(e) => maj('sous_titre_pharmacie_ar', e.target.value)} />
+            </Champ>
             <Champ libelle={t('Téléphone 1')}>{texte('telephone_pharmacie')}</Champ>
             <Champ libelle={t('Téléphone 2')}>{texte('telephone_pharmacie_2')}</Champ>
             <Champ libelle={t('Téléphone 3')}>{texte('telephone_pharmacie_3')}</Champ>
@@ -185,6 +194,12 @@ function ParametresSection({ section }: { section: Section }) {
           <CaseACocher libelle={t('Afficher l\'adresse sur les documents imprimés')} valeur={v('afficher_adresse_documents') !== '0'}
             aide={t('Décochez pour ne pas imprimer l\'adresse dans l\'en-tête des reçus, devis, bons de livraison et factures.')}
             onChange={(c) => maj('afficher_adresse_documents', c ? '1' : '0')} />
+          <CaseACocher libelle={t('Afficher les informations de contact')} valeur={v('afficher_contacts_documents') !== '0'}
+            aide={t('Téléphones, WhatsApp et e-mail dans l\'en-tête des reçus, devis, bons de livraison et factures.')}
+            onChange={(c) => maj('afficher_contacts_documents', c ? '1' : '0')} />
+          <CaseACocher libelle={t('Afficher le dépôt')} valeur={v('afficher_depot_documents') === '1'}
+            aide={t('Imprime le nom du dépôt du document sous le nom de la pharmacie (sous le sous-titre).')}
+            onChange={(c) => maj('afficher_depot_documents', c ? '1' : '0')} />
           <CaseACocher libelle={t('Afficher le copyright en bas des documents')} valeur={v('afficher_copyright_documents') !== '0'}
             aide={t('Ligne très petite en bas des reçus, factures, rapports et exports : « Développé par : Rawafid Digital Services ».')}
             onChange={(c) => maj('afficher_copyright_documents', c ? '1' : '0')} />
@@ -218,6 +233,21 @@ function ParametresSection({ section }: { section: Section }) {
         </>
       )}
 
+      {section === 'fonctions' && (
+        <>
+          <p className="text-sm text-slate-500">{t('Désactivez les fonctions dont la pharmacie n\'a pas besoin : elles disparaissent du menu et sont refusées par le serveur. Les données déjà enregistrées sont conservées.')}</p>
+          <CaseACocher libelle={t('Entrées / sorties manuelles de caisse')} valeur={v('entree_sortie_manuelle_active') !== '0'}
+            aide={t('Décochez pour retirer le bouton « Entrée / sortie manuelle » de la session de caisse.')}
+            onChange={(c) => maj('entree_sortie_manuelle_active', c ? '1' : '0')} />
+          <CaseACocher libelle={t('Facturation (devis, bons de livraison et factures)')} valeur={v('facturation_active') !== '0'}
+            aide={t('Décochez pour retirer le menu Facturation.')}
+            onChange={(c) => maj('facturation_active', c ? '1' : '0')} />
+          <CaseACocher libelle={t('Gestion des dépenses')} valeur={v('depenses_active') !== '0'}
+            aide={t('Décochez pour retirer le menu Dépenses (loyer, électricité, salaires…).')}
+            onChange={(c) => maj('depenses_active', c ? '1' : '0')} />
+        </>
+      )}
+
       <button className="btn-primaire" disabled={envoi}>{envoi ? t('Enregistrement…') : t('Enregistrer')}</button>
     </form>
   )
@@ -229,6 +259,7 @@ export default function Parametres() {
   const onglets: { cle: Onglet; libelle: string; icone?: typeof Building2 }[] = [
     { cle: 'pharmacie', libelle: t('Pharmacie'), icone: Building2 }, { cle: 'documents', libelle: t('Reçus et documents'), icone: FileText },
     { cle: 'medicaments', libelle: t('Médicaments et stock'), icone: Pill },
+    { cle: 'fonctions', libelle: t('Fonctions'), icone: ToggleRight },
     { cle: 'licence', libelle: t('Licence'), icone: KeyRound },
   ]
   return (
@@ -242,7 +273,7 @@ export default function Parametres() {
           </button>
         ))}
       </div>
-      {(onglet === 'pharmacie' || onglet === 'documents' || onglet === 'medicaments') && <ParametresSection key={onglet} section={onglet} />}
+      {(onglet === 'pharmacie' || onglet === 'documents' || onglet === 'medicaments' || onglet === 'fonctions') && <ParametresSection key={onglet} section={onglet} />}
       {onglet === 'licence' && <Licence />}
     </div>
   )

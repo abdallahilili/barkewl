@@ -27,8 +27,8 @@ class IdentitePharmacieView(APIView):
 class ParametresView(APIView):
     """GET : tous les paramètres (tout utilisateur). PUT : mise à jour (administrateur)."""
 
-    roles_lecture = TOUS_LES_ROLES
-    roles_ecriture = ()
+    module = "administration"
+    lecture_libre = True
 
     def get(self, request):
         return Response(
@@ -129,8 +129,7 @@ class JournalAuditViewSet(ViewSetLecture):
 
     queryset = JournalAudit.objects.select_related("utilisateur")
     serializer_class = JournalAuditSerializer
-    roles_lecture = ()
-    roles_ecriture = ()
+    module = "administration"
     search_fields = ["entite", "reference", "description", "action"]
     ordering = ["-date_action", "-id"]
 

@@ -14,11 +14,11 @@ interface Modification {
 }
 
 export function DetailMedicament({ medicament, onFermer }: { medicament: Medicament | null; onFermer: () => void }) {
-  const { utilisateur } = useAuth()
+  const { peut } = useAuth()
   const [lots, setLots] = useState<Lot[]>([])
   const [historique, setHistorique] = useState<{ modifications: Modification[]; mouvements: MouvementStock[] } | null>(null)
   const [chargement, setChargement] = useState(false)
-  const voirHistorique = utilisateur?.role !== 'CAISSIER'
+  const voirHistorique = peut('stock_gestion')
 
   useEffect(() => {
     if (!medicament) return

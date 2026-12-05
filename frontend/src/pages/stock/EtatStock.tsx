@@ -23,8 +23,8 @@ function Indicateur({ titre, valeur }: { titre: string; valeur: string }) {
 }
 
 export default function EtatStock() {
-  const { utilisateur } = useAuth()
-  const voirPrixAchat = utilisateur?.role !== 'CAISSIER'
+  const { droit } = useAuth()
+  const voirPrixAchat = droit('prix_achat')
   const depots = useOptions<Depot>('/depots/', { actif: 1 })
   const categories = useOptions<Categorie>('/categories/')
   const [depot, setDepot] = useState('')

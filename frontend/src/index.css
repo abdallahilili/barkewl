@@ -126,6 +126,21 @@
   margin: 0;
   line-height: 1.25;
 }
+.recu-sous-titre {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #111;
+  margin: 1px 0 0;
+  line-height: 1.25;
+}
+.recu-sous-titre--ar { font-size: 15px; }
+.recu-depot {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #333;
+  margin: 1px 0 0;
+  line-height: 1.25;
+}
 .recu-contacts {
   display: flex;
   flex-direction: column;

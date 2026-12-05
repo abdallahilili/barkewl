@@ -1,8 +1,10 @@
+import { Printer } from 'lucide-react'
 import { FormEvent, useEffect, useState } from 'react'
 import { Badge, tonStatut } from '../../composants/Badge'
 import { Champ } from '../../composants/Champ'
 import { EnTetePage, MessageErreur } from '../../composants/EnTetePage'
 import { Modale } from '../../composants/Modale'
+import { SessionImpression } from '../../composants/SessionImpression'
 import { useNotifier } from '../../composants/Notifications'
 import { TableauDonnees } from '../../composants/TableauDonnees'
 import { ResumeSession } from '../../fonctionnalites/ResumeSession'
@@ -62,8 +64,8 @@ function ClotureAdmin({ session, onCloturee }: { session: SessionCaisse; onClotu
   )
 }
 
-function DetailSession({ session, admin, onFermer, onCloturee }: {
-  session: SessionCaisse | null; admin: boolean; onFermer: () => void; onCloturee: (s: SessionCaisse) => void
+function DetailSession({ session, admin, onFermer, onCloturee, onImprimer }: {
+  session: SessionCaisse | null; admin: boolean; onFermer: () => void; onCloturee: (s: SessionCaisse) => void; onImprimer: (s: SessionCaisse) => void
 }) {
   const [mouvements, setMouvements] = useState<MouvementCaisse[]>([])
   useEffect(() => {
@@ -71,7 +73,10 @@ function DetailSession({ session, admin, onFermer, onCloturee }: {
   }, [session])
   return (
     <Modale ouverte={!!session} titre={session ? t('Session n° {numero} — {caisse}', { numero: session.id, caisse: session.caisse_nom }) : ''} onFermer={onFermer} largeur="grande"
-      pied={<button className="btn-secondaire" onClick={onFermer}>{t('Fermer')}</button>}>
+      pied={<>
+        <button className="btn-secondaire" onClick={onFermer}>{t('Fermer')}</button>
+        {session && <button className="btn-primaire" onClick={() => onImprimer(session)}><Printer size={16} /> {' '}{t('Imprimer')}</button>}
+      </>}>
       {session && (
         <div className="space-y-4">
           <p className="text-sm text-slate-600">{t('Caissier :')}{' '}{session.caissier_nom} {' '}{t('· Ouverte le')}{' '}{formaterDateHeure(session.date_ouverture)}{session.date_fermeture && t(' · Clôturée le {date}', { date: formaterDateHeure(session.date_fermeture) })}</p>
@@ -95,16 +100,17 @@ function DetailSession({ session, admin, onFermer, onCloturee }: {
 }
 
 export default function HistoriqueSessions() {
-  const { utilisateur } = useAuth()
+  const { droit } = useAuth()
   const [debut, setDebut] = useState('')
   const [fin, setFin] = useState('')
   const [statut, setStatut] = useState('')
   const [detail, setDetail] = useState<SessionCaisse | null>(null)
+  const [impression, setImpression] = useState<SessionCaisse | null>(null)
   const liste = useListe<SessionCaisse>('/sessions-caisse/', { filtres: { date_debut: debut, date_fin: fin, statut }, triInitial: '-date_ouverture' })
 
   return (
     <div>
-      <EnTetePage titre={t('Historique des sessions')} description={utilisateur?.role === 'CAISSIER' ? t('Vos sessions de caisse.') : t('Toutes les sessions de caisse, avec les écarts constatés.')} />
+      <EnTetePage titre={t('Historique des sessions')} description={!droit('voir_tout') ? t('Vos sessions de caisse.') : t('Toutes les sessions de caisse, avec les écarts constatés.')} />
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <div><label className="etiquette">{t('Du')}</label><input type="date" className="champ" value={debut} onChange={(e) => setDebut(e.target.value)} /></div>
         <div><label className="etiquette">{t('Au')}</label><input type="date" className="champ" value={fin} onChange={(e) => setFin(e.target.value)} /></div>
@@ -129,8 +135,9 @@ export default function HistoriqueSessions() {
         nombrePages={liste.nombrePages} onPage={liste.setPage} tri={liste.tri} onTri={liste.setTri} cleLigne={(s) => s.id}
         onClicLigne={setDetail} messageVide={t('Aucune session de caisse.')} titre={t('Historique des sessions')} idTableau="sessions-caisse"
         endpoint="/sessions-caisse/" parametresRequete={{ date_debut: debut, date_fin: fin, statut, ...(liste.recherche ? { recherche: liste.recherche } : {}), ...(liste.tri ? { tri: liste.tri } : {}) }} />
-      <DetailSession session={detail} admin={utilisateur?.role === 'ADMIN'} onFermer={() => setDetail(null)}
-        onCloturee={(s) => { setDetail(s); liste.recharger() }} />
+      <DetailSession session={detail} admin={droit('approbation')} onFermer={() => setDetail(null)}
+        onCloturee={(s) => { setDetail(s); liste.recharger() }} onImprimer={setImpression} />
+      <SessionImpression session={impression} onFermer={() => setImpression(null)} />
     </div>
   )
 }

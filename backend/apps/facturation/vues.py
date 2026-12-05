@@ -2,7 +2,8 @@ from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from apps.commun.constantes import ADMIN, CAISSIER, MAGASINIER, TOUS_LES_ROLES
+from apps.commun.droits import a_droit
+from apps.commun.parametres import exiger_parametre_actif
 
 from . import services
 from .models import DocumentVente
@@ -17,16 +18,11 @@ class DocumentVenteViewSet(viewsets.ModelViewSet):
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
         offres.exiger_fonction("facturation")   # inclus dans les offres Professionnel et Réseau
+        exiger_parametre_actif("facturation_active", "Les devis, bons de livraison et factures sont désactivés dans les paramètres.")
 
 
-    roles_lecture = TOUS_LES_ROLES
-    roles_ecriture = (ADMIN, MAGASINIER, CAISSIER)
-    roles_par_action = {
-        "annuler": (ADMIN, MAGASINIER, CAISSIER),
-        "valider_bl": (ADMIN, MAGASINIER, CAISSIER),
-        "valider_facture": (ADMIN, CAISSIER),
-        "payer": (ADMIN, CAISSIER),
-    }
+    module = "facturation"
+    modules_par_action = {"valider_facture": ("facturation", "ventes"), "payer": ("facturation", "ventes")}
     http_method_names = ["get", "post", "put", "patch", "head", "options"]
     search_fields = ["reference", "numero_bl", "numero_facture", "client__nom"]
     ordering_fields = ["date_devis", "reference", "total", "etape"]
@@ -43,7 +39,7 @@ class DocumentVenteViewSet(viewsets.ModelViewSet):
         # (comme l'historique des reçus/sessions de caisse). Non appliqué aux autres actions
         # (payer, valider-bl, etc.) : un caissier doit pouvoir agir sur un document qu'on lui
         # a transmis même s'il n'en est pas l'auteur.
-        if self.action == "list" and self.request.user.role == CAISSIER:
+        if self.action == "list" and not a_droit(self.request, "voir_tout"):
             qs = qs.filter(personnel=self.request.user)
         p = self.request.query_params
         if p.get("etape"):

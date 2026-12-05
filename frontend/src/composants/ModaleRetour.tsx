@@ -15,7 +15,7 @@ interface Saisie { quantite: string; etat: EtatRetour }
 /** Retour partiel d'une vente : articles rendus, motif, état (revendable ou non) ; un vendeur a besoin du PIN
  * du propriétaire ou du pharmacien. Le remboursement est enregistré en caisse par le serveur. */
 export function ModaleRetour({ vente, onFermer, onFait }: { vente: Vente | null; onFermer: () => void; onFait: (retour: RetourClient) => void }) {
-  const { utilisateur } = useAuth()
+  const { droit } = useAuth()
   const [saisies, setSaisies] = useState<Record<number, Saisie>>({})
   const [motif, setMotif] = useState('')
   const [modePaiement, setModePaiement] = useState('')
@@ -23,7 +23,7 @@ export function ModaleRetour({ vente, onFermer, onFait }: { vente: Vente | null;
   const [pin, setPin] = useState('')
   const [erreur, setErreur] = useState<string | null>(null)
   const [envoi, setEnvoi] = useState(false)
-  const besoinApprobation = utilisateur?.role === 'CAISSIER'
+  const besoinApprobation = !droit('approbation')
 
   useEffect(() => {
     setSaisies({}); setMotif(''); setApprobateur(''); setPin(''); setErreur(null)
