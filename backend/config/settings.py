@@ -1,4 +1,5 @@
 """Configuration Django de l'application de gestion de pharmacie."""
+import importlib.util
 import os
 import sys
 from datetime import timedelta
@@ -41,6 +42,7 @@ if env("HOTES_RESEAU_LOCAL", "0") == "1":
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.auth",
+    "django.contrib.staticfiles",
     "rest_framework",
     "corsheaders",
     "apps.commun",
@@ -69,6 +71,11 @@ MIDDLEWARE = [
     "apps.licence.middleware.LicenceMiddleware",
 ]
 
+# WhiteNoise (fichiers statiques sur Heroku) : activé seulement s'il est installé. Les paquets livrés aux clients
+# ne l'embarquent pas.
+if importlib.util.find_spec("whitenoise"):
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")  # juste après SecurityMiddleware
+
 # Licence Rawafid Digital Services : toujours exigée, sauf pendant les tests automatiques
 # (les tests de licence l'activent eux-mêmes). Volontairement non réglable par le fichier .env.
 LICENCE_OBLIGATOIRE = not (len(sys.argv) > 1 and sys.argv[1] == "test")
@@ -90,6 +97,12 @@ else:
         pymysql.version_info = (2, 2, 1, "final", 0)  # Django exige mysqlclient >= 2.2.1
         pymysql.install_as_MySQLdb()
 
+    _OPTIONS_MYSQL = {
+        "charset": "utf8mb4",
+        # InnoDB obligatoire : transactions (« tout ou rien ») et verrous de ligne. Certains MySQL
+        # (WampServer notamment) créent par défaut des tables MyISAM, qui ignorent les deux sans prévenir.
+        "init_command": "SET sql_mode='STRICT_TRANS_TABLES', default_storage_engine=INNODB",
+    }
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.mysql",
@@ -98,14 +111,15 @@ else:
             "PASSWORD": env("BD_MOT_DE_PASSE", ""),
             "HOST": env("BD_HOTE", "127.0.0.1"),
             "PORT": env("BD_PORT", "3306"),
-            "OPTIONS": {
-                "charset": "utf8mb4",
-                # InnoDB obligatoire : transactions (« tout ou rien ») et verrous de ligne. Certains MySQL
-                # (WampServer notamment) créent par défaut des tables MyISAM, qui ignorent les deux sans prévenir.
-                "init_command": "SET sql_mode='STRICT_TRANS_TABLES', default_storage_engine=INNODB",
-            },
+            "OPTIONS": dict(_OPTIONS_MYSQL),
         }
     }
+    if env("JAWSDB_URL"):
+        # Heroku (JawsDB MySQL) : la base est décrite par une seule URL fournie par la plateforme.
+        import dj_database_url
+
+        DATABASES = {"default": dj_database_url.config(env="JAWSDB_URL", conn_max_age=600)}
+        DATABASES["default"]["OPTIONS"] = dict(_OPTIONS_MYSQL)
 
 # Mots de passe des comptes : 8 caractères minimum, ni trop courants, ni uniquement des chiffres, ni proches
 # de l'identifiant ou du nom.
@@ -165,9 +179,34 @@ LOGGING = {
     "loggers": {"raqeem": {"handlers": ["console", "fichier"], "level": "INFO"}},
 }
 
-CORS_ALLOWED_ORIGINS =[o.strip() for o in env("ORIGINES_CORS", "http://localhost:5173").split(",") if o.strip()]
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+# STORAGES remplace STATICFILES_STORAGE (supprimé de Django depuis la 5.1).
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"
+        if importlib.util.find_spec("whitenoise")
+        else "django.contrib.staticfiles.storage.StaticFilesStorage"
+    },
+}
+
+_FRONT_HEROKU = "https://barkewl-front.herokuapp.com"
+CORS_ALLOWED_ORIGINS = [
+    o.strip() for o in env("ORIGINES_CORS", f"http://localhost:5173,{_FRONT_HEROKU}").split(",") if o.strip()
+]
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in env("ORIGINES_CSRF", _FRONT_HEROKU).split(",") if o.strip()]
 
 if not DEBUG:
     SECURE_CONTENT_TYPE_NOSNIFF = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+
+if env("DYNO"):
+    # Heroku (variable DYNO) : HTTPS terminé par le routeur de la plateforme. Réservé à Heroku : les installations
+    # chez les clients fonctionnent en HTTP sur le réseau local.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True

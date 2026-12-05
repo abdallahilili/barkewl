@@ -6,7 +6,7 @@ Interface web : caisse rapide (recherche/lecteur code-barres), stock, lots et p√
 
 ```bash
 npm install
-cp .env.example .env      # VITE_URL_API = adresse de l'API Django (ex. http://localhost:8000/api)
+cp .env.example .env      # VITE_API_URL = adresse de l'API Django (ex. http://localhost:8000/api)
 npm run dev               # http://localhost:5173
 npm run build             # production : dossier dist/ √† servir en HTTPS (nginx, etc.)
 ```

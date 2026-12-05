@@ -5,3 +5,8 @@ __pycache__/
 db.sqlite3
 sauvegardes/
 logs/
+
+# Déploiement
+staticfiles/
+dist/
+node_modules/

@@ -13,6 +13,10 @@ PyMySQL==1.2.4        # repli automatique si mysqlclient ne peut pas être charg
 mysqlclient==2.3.1    # développement uniquement (non livré aux clients)
 python-dotenv==1.2.4
 waitress==3.0.2
+# Déploiement Heroku (non livrés aux clients : importés seulement si présents)
+gunicorn==27.0.1
+whitenoise==6.12.0
+dj-database-url==3.1.2
 # Dépendances indirectes, figées elles aussi
 asgiref==3.13.0
 sqlparse==0.6.1

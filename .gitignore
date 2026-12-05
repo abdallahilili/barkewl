@@ -25,3 +25,8 @@ Thumbs.db
 # Paquets d installation construits et cache de l installateur Python
 dist-installation/
 deploy/installation/cache/
+
+# Déploiement
+staticfiles/
+dist/
+db.sqlite3

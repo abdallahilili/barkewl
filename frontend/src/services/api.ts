@@ -1,7 +1,7 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios'
 import { langueCourante } from '../i18n'
 
-const URL_API: string = import.meta.env.VITE_URL_API ?? 'http://localhost:8000/api'
+const URL_API: string = import.meta.env.VITE_API_URL ?? '/api'
 const CLE_RAFRAICHISSEMENT = 'pharmacie_rafraichissement'
 
 // Le jeton d'accès reste en mémoire ; seul le jeton de rafraîchissement est conservé dans le navigateur.

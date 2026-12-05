@@ -40,12 +40,12 @@ Write-Host "  OK serveur" -ForegroundColor Green
 # 2. Interface construite, appelant le serveur à la même adresse (/api).
 Push-Location (Join-Path $Racine "frontend")
 try {
-    $env:VITE_URL_API = "/api"
+    $env:VITE_API_URL = "/api"
     npx tsc --noEmit
     if ($LASTEXITCODE -ne 0) { throw "Erreurs TypeScript : paquet non construit." }
     npx vite build --outDir (Join-Path $sortie "app\interface") --emptyOutDir --logLevel error
     if ($LASTEXITCODE -ne 0) { throw "Construction de l'interface impossible." }
-} finally { Remove-Item Env:VITE_URL_API -ErrorAction SilentlyContinue; Pop-Location }
+} finally { Remove-Item Env:VITE_API_URL -ErrorAction SilentlyContinue; Pop-Location }
 Write-Host "  OK interface" -ForegroundColor Green
 
 # 3. Python « embarqué » officiel (python.org) : une simple archive à copier, sans installateur.
